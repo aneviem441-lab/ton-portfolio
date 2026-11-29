@@ -1,5 +1,5 @@
 ---
-description: "Connect a TON wallet to TON Portfolio with TON Connect."
+description: "Connect a TON wallet to the TON portfolio tracker with TON Connect."
 ---
 
 # Connect a wallet

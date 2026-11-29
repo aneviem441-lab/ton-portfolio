@@ -1,5 +1,5 @@
 ---
-description: "How TON Portfolio loads token balances, currency values, and recent events."
+description: "How the TON portfolio tracker loads TON and jetton balances, currency values, and recent events."
 ---
 
 # View balances

@@ -1,5 +1,5 @@
 ---
-description: "Fixes for connection, balance, payment, and swap messages on TON Portfolio."
+description: "Fixes for connection, balance, payment, and swap messages on the TON portfolio tracker."
 ---
 
 # FAQ

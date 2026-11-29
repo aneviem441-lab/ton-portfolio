@@ -1,5 +1,5 @@
 ---
-description: "Prepare a TON transfer in TON Portfolio and confirm it in your wallet."
+description: "Prepare a TON transfer in the TON portfolio tracker and confirm it in your wallet."
 ---
 
 # Send TON

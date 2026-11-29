@@ -1,10 +1,12 @@
 ---
-description: "What the TON Portfolio page does and where it is published."
+description: "TON portfolio tracker: connect a TON wallet, view balances, send TON, and quote STON.fi swaps."
 ---
 
 # Introduction
 
-TON Portfolio is one web page for a TON wallet. You connect the wallet with TON Connect. The page then reads that account’s public data, and it can ask the wallet to confirm a TON transfer or a token swap.
+TON Portfolio is a TON portfolio tracker: one web page for a TON wallet. You connect the wallet with TON Connect. The page then reads that account’s public data, and it can ask the wallet to confirm a TON transfer or a token swap.
+
+[**Launch app**](https://aneviem441-lab.github.io/ton-portfolio/)
 
 The published page is [https://aneviem441-lab.github.io/ton-portfolio/](https://aneviem441-lab.github.io/ton-portfolio/).
 
@@ -68,6 +70,11 @@ Open the page over HTTP or HTTPS. The note on the page says opening the file thr
       <td><strong>Swap tokens</strong></td>
       <td>Quote and submit a STON.fi swap from the connected wallet.</td>
       <td><a href="swap-tokens.md">Swap tokens</a></td>
+    </tr>
+    <tr>
+      <td><strong>x402 / TON Swap API</strong></td>
+      <td>Pay-per-call TON jetton risk check. Market data only, not financial advice.</td>
+      <td><a href="x402-api.md">x402 / TON Swap API</a></td>
     </tr>
   </tbody>
 </table>

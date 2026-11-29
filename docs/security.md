@@ -1,5 +1,5 @@
 ---
-description: "What TON Portfolio asks you for, what it stores, and which services it calls."
+description: "What the TON portfolio tracker asks you for, what it stores, and which services it calls."
 ---
 
 # Security and privacy

@@ -1,5 +1,5 @@
 ---
-description: "Quote a STON.fi swap and confirm it from the connected wallet."
+description: "Quote a STON.fi swap from the TON portfolio tracker, or use the TON swap API, and confirm it in your wallet."
 ---
 
 # Swap tokens
