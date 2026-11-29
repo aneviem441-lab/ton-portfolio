@@ -1,4 +1,12 @@
 $schema: https://api.gitbook.com/gitbook-docs.yaml
 site:
   title: TON Portfolio
-  structure: []
+  structure:
+    - type: space
+      key: space-portfolio
+      title: TON Portfolio
+      path: portfolio
+      default: true
+      content:
+        directory: ./
+        language: en

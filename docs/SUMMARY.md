@@ -1,0 +1,10 @@
+# Summary
+
+* [Introduction](README.md)
+* [Connect a wallet](getting-started.md)
+* [View balances](balances.md)
+* [Send TON](send-ton.md)
+* [Swap tokens](swap-tokens.md)
+* [Security and privacy](security.md)
+* [FAQ](faq.md)
+* [Contact](contact.md)
