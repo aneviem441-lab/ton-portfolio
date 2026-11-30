@@ -15,7 +15,7 @@ The TON Connect manifest served with the page sets:
 | Field | Value |
 | --- | --- |
 | Name | TON Portfolio |
-| URL | `https://aneviem441-lab.github.io/ton-portfolio` |
+| URL | `https://aneviem441-lab.github.io/ton-portfolio/` |
 | Icon | `https://aneviem441-lab.github.io/ton-portfolio/icon-180.png` |
 
 The page loads that manifest from `tonconnect-manifest.json` next to itself. The browser document language is Slovak (`sk`), and the visible labels are Slovak. These pages are English and quote the Slovak labels so you can match them on screen. The TON Connect button is configured in English.
