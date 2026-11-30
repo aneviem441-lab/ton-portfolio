@@ -1,0 +1,7 @@
+# GitHub Pages: publish only the app (index.html, manifest, icons).
+# docs/ is the GitBook source — its {% hint %} tags break Jekyll, and it is not part of the app.
+exclude:
+  - docs
+  - .gitignore
+  - _config.yml
+  - README.md

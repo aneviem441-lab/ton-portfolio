@@ -1,0 +1,13 @@
+# local-only files — never publish
+.claude/
+*.sqlite
+*.sqlite-*
+*.sqlite3*
+*.db
+*.bak
+.env
+.env.*
+node_modules/
+_site/
+.DS_Store
+Thumbs.db

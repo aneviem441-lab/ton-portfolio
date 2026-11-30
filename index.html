@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TON Connect — peňaženka a portfólio</title>
+<title>TON Portfolio — peňaženka a portfólio</title>
+<meta name="description" content="Pripoj TON peňaženku cez TON Connect: zostatok TON a jettonov v EUR/USD/CZK/RUB, posledné transakcie, odoslanie TON a výmena cez STON.fi.">
+<link rel="icon" type="image/png" href="icon-180.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -245,6 +248,9 @@
   .tx-label { flex: 1; }
   .tx-amt { flex: none; text-align: right; }
   .muted { color: var(--muted); font-size: .82rem; margin: .8rem 0; }
+  .warn { color: var(--amber); font-size: .7rem; }
+  .tx-time a { color: inherit; text-decoration: none; }
+  .tx-time a:hover { color: var(--blue); }
 
   @media (max-width: 30rem) {
     .row { flex-direction: column; gap: .3rem; }
@@ -262,7 +268,7 @@
   <h1>Peňaženka a portfólio</h1>
   <p class="lede">
     Pripoj peňaženku a stránka načíta zostatok TON, všetky jettony a ich
-    aktuálnu hodnotu v eurách. Dáta idú z verejného tonapi.io — adresa nikam
+    aktuálnu hodnotu v EUR, USD, CZK alebo RUB. Dáta idú z verejného tonapi.io — adresa nikam
     inam neodchádza, čítať sa dá len to, čo je aj tak na blockchaine verejné.
   </p>
 
@@ -366,45 +372,59 @@
   <p class="log" id="log"></p>
 
   <p class="note">
-    Manifest musí byť na verejnej HTTPS adrese — hodnotu <code>MANIFEST_URL</code>
-    v skripte prepíš na svoju. Otvorenie cez <code>file://</code> nefunguje,
-    stránka musí bežať na HTTP(S) serveri. Ceny sú orientačné, tonapi.io
-    berie kurzy z burzových dát a pri malých jettonoch môžu byť nepresné.
+    Stránka iba číta verejné dáta z blockchainu (tonapi.io) a navrhuje transakcie —
+    každú platbu aj výmenu musíš sám potvrdiť vo svojej peňaženke. Nemá prístup k tvojim
+    kľúčom ani heslám a nevie vytvárať ani vracať peniaze. Ceny sú orientačné; pri malých
+    jettonoch môžu byť nepresné. Token so znakom <code>?</code> nie je overený tonapi.io.
   </p>
 </main>
 
-<script src="https://unpkg.com/@tonconnect/ui@5.0.4/dist/tonconnect-ui.min.js"></script>
+<script src="https://unpkg.com/@tonconnect/ui@5.0.4/dist/tonconnect-ui.min.js" crossorigin="anonymous"></script>
 <script>
 /* ===========================================================
    NASTAVENIE
    =========================================================== */
 
-const MANIFEST_URL = new URL('tonconnect-manifest.json', window.location.href).href;
-const WALLETS_LIST_URL = null;   // napr. new URL('wallets.json', location.href).href
+// Pevná adresa — musí presne sedieť s "url" v manifeste (aj s lomkou na konci).
+const APP_URL = 'https://aneviem441-lab.github.io/ton-portfolio/';
+const MANIFEST_URL = APP_URL + 'tonconnect-manifest.json';
 const CURRENCIES = ['eur', 'usd', 'czk', 'rub'];
-let CURRENCY = localStorage.getItem('tc_currency') || 'eur';
+let CURRENCY = 'eur';
+try { CURRENCY = localStorage.getItem('tc_currency') || 'eur'; } catch (_) {}
 if (!CURRENCIES.includes(CURRENCY)) CURRENCY = 'eur';
 
 /* =========================================================== */
 
 const $ = (id) => document.getElementById(id);
-const log = $('log');
-const say = (msg, kind) => log.innerHTML = kind ? `<span class="${kind}">${msg}</span>` : msg;
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const logEl = $('log');
+const say = (msg, kind) => { logEl.innerHTML = kind ? `<span class="${kind}">${esc(msg)}</span>` : esc(msg); };
+const errMsg = (e) => (e && e.message) ? e.message : String(e);
+const isUserReject = (m) => /reject|cancel|declin|abort/i.test(m);
 
-const options = {
+if (typeof TON_CONNECT_UI === 'undefined') {
+  say('Knižnicu TON Connect sa nepodarilo načítať. Skontroluj pripojenie a obnov stránku.', 'err');
+  throw new Error('TON Connect UI not loaded');
+}
+
+const tonConnectUI = new TON_CONNECT_UI.TonConnectUI({
   manifestUrl: MANIFEST_URL,
   buttonRootId: 'ton-connect',
   uiPreferences: { theme: 'DARK' },
-  language: 'en'
-};
-if (WALLETS_LIST_URL) options.walletsListSource = WALLETS_LIST_URL;
-
-const tonConnectUI = new TON_CONNECT_UI.TonConnectUI(options);
+  language: 'en',
+  // po potvrdení v peňaženke sa mobil vráti späť do prehliadača / appky, z ktorej prišiel
+  actionsConfiguration: { returnStrategy: 'back' }
+});
 
 const CHAINS = { '-239': 'mainnet', '-3': 'testnet' };
-const apiBase = (chain) => chain === '-3'
-  ? 'https://testnet.tonapi.io/v2'
-  : 'https://tonapi.io/v2';
+const isTestnet = (w) => String(w.account.chain) === '-3';
+const apiBase = (w) => isTestnet(w) ? 'https://testnet.tonapi.io/v2' : 'https://tonapi.io/v2';
+
+// raw adresa (0:abcd…) -> čitateľná UQ…/EQ… adresa
+function friendly(raw, testnet) {
+  try { return TON_CONNECT_UI.toUserFriendlyAddress(raw, !!testnet); } catch (_) { return raw; }
+}
+const sameAddr = (a, b) => !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
 
 const money = (v) => new Intl.NumberFormat('sk-SK', { style: 'currency', currency: CURRENCY.toUpperCase() }).format(v);
 const num = (v, d = 4) => new Intl.NumberFormat('sk-SK', { maximumFractionDigits: d }).format(v);
@@ -412,7 +432,7 @@ const num = (v, d = 4) => new Intl.NumberFormat('sk-SK', { maximumFractionDigits
 $('currencySelect').value = CURRENCY;
 $('currencySelect').addEventListener('change', (e) => {
   CURRENCY = e.target.value;
-  localStorage.setItem('tc_currency', CURRENCY);
+  try { localStorage.setItem('tc_currency', CURRENCY); } catch (_) {}
   if (tonConnectUI.wallet) loadPortfolio(tonConnectUI.wallet);
 });
 
@@ -423,117 +443,157 @@ function priceOf(prices) {
   return key ? prices[key] : null;
 }
 
-async function getJSON(url) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error('API ' + r.status);
-  return r.json();
+// tonapi.io bez kľúča povoľuje ~1 dopyt/s — pri 429 počkáme a skúsime znova
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+async function getJSON(url, tries = 4) {
+  for (let i = 0; i < tries; i++) {
+    let r;
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 15000);
+      r = await fetch(url, { signal: ctrl.signal, headers: { Accept: 'application/json' } });
+      clearTimeout(t);
+    } catch (e) {
+      if (i === tries - 1) throw new Error('sieť nedostupná');
+      await sleep(1200 * (i + 1));
+      continue;
+    }
+    if (r.ok) return r.json();
+    if ((r.status === 429 || r.status >= 500) && i < tries - 1) { await sleep(1200 * (i + 1)); continue; }
+    if (r.status === 404) return null;
+    throw new Error('API ' + r.status);
+  }
 }
 
 /* ---------- načítanie portfólia ---------- */
 
+let loadSeq = 0;
+let lastBalanceNano = null;
+
 async function loadPortfolio(wallet) {
+  const seq = ++loadSeq;
   const addr = wallet.account.address;
-  const base = apiBase(wallet.account.chain);
+  const base = apiBase(wallet);
 
   say('Načítavam zostatok…');
   $('btn-refresh').disabled = true;
 
   try {
-    const [account, jettons, rates] = await Promise.all([
-      getJSON(`${base}/accounts/${addr}`),
-      getJSON(`${base}/accounts/${addr}/jettons?currencies=${CURRENCY}`),
-      getJSON(`${base}/rates?tokens=ton&currencies=${CURRENCY}`)
-    ]);
+    // postupne, nie naraz — kvôli limitu tonapi.io
+    const account = await getJSON(`${base}/accounts/${encodeURIComponent(addr)}`);
+    const jettons = await getJSON(`${base}/accounts/${encodeURIComponent(addr)}/jettons?currencies=${CURRENCY}`);
+    const rates = await getJSON(`${base}/rates?tokens=ton&currencies=${CURRENCY}`);
+    if (seq !== loadSeq) return;
 
-    const tonRate = rates.rates && rates.rates.TON;
-    const tonPrice = priceOf(tonRate && tonRate.prices) || 0;
+    // nová (ešte neaktivovaná) peňaženka -> tonapi vráti 404, zostatok je 0
+    const balanceNano = account && account.balance != null ? BigInt(account.balance) : 0n;
+    lastBalanceNano = balanceNano;
+
+    const tonRate = rates && rates.rates && rates.rates.TON;
+    const tonPrice = priceOf(tonRate && tonRate.prices);
     const diff = tonRate && tonRate.diff_24h ? priceOf(tonRate.diff_24h) : null;
 
-    const tonAmount = Number(account.balance) / 1e9;
-    const tonValue = tonAmount * tonPrice;
-
+    const tonAmount = Number(balanceNano) / 1e9;
     const items = [{
-      symbol: 'TON',
+      symbol: 'TON', unverified: false,
       name: 'Toncoin',
-      image: 'https://ton.org/download/ton_symbol.png',
+      image: 'icon-ton.png',
       amount: tonAmount,
-      value: tonValue
+      value: tonPrice != null ? tonAmount * tonPrice : null
     }];
 
-    (jettons.balances || []).forEach(b => {
-      const dec = b.jetton.decimals != null ? b.jetton.decimals : 9;
+    let hiddenScam = 0;
+    ((jettons && jettons.balances) || []).forEach(b => {
+      const j = b.jetton || {};
+      if (j.verification === 'blacklist') { hiddenScam++; return; }  // podvodné tokeny neukazujeme
+      const dec = j.decimals != null ? Number(j.decimals) : 9;
       const amount = Number(b.balance) / Math.pow(10, dec);
       if (!amount) return;
       const p = priceOf(b.price && b.price.prices);
       items.push({
-        symbol: b.jetton.symbol || '?',
-        name: b.jetton.name || '',
-        image: b.jetton.image,
+        symbol: j.symbol || '?',
+        name: j.name || '',
+        image: j.image || '',
         amount,
-        value: p ? amount * p : null
+        value: p != null ? amount * p : null,
+        unverified: j.verification !== 'whitelist'
       });
     });
 
-    items.sort((a, b) => (b.value || 0) - (a.value || 0));
-    const total = items.reduce((s, i) => s + (i.value || 0), 0);
+    items.sort((a, b) => (a.unverified - b.unverified) || ((b.value || 0) - (a.value || 0)));
+    // do súčtu ide len TON a tokeny overené tonapi.io — ceny neoverených tokenov bývajú umelé
+    const total = items.reduce((s, i) => s + (!i.unverified && i.value ? i.value : 0), 0);
+    const unverifiedCount = items.filter(i => i.unverified).length;
+    const neg = diff != null && /^[-\u2212]/.test(String(diff));
 
     $('totalValue').textContent = money(total);
     $('totalSub').innerHTML =
-      `${num(tonAmount)} TON · kurz ${money(tonPrice)}` +
-      (diff ? ` · <span class="${/^[-\u2212]/.test(String(diff)) ? 'down' : 'up'}">${diff} za 24 h</span>` : '');
+      `${esc(num(tonAmount))} TON` +
+      (tonPrice != null ? ` · kurz ${esc(money(tonPrice))}` : ' · kurz nedostupný') +
+      (diff != null ? ` · <span class="${neg ? 'down' : 'up'}">${esc(diff)} za 24 h</span>` : '') +
+      (unverifiedCount ? `<br>Bez ${unverifiedCount} neoverených tokenov (?), ich cena nie je spoľahlivá.` : '');
     $('total').hidden = false;
 
     $('assetList').innerHTML = items.map(i => `
       <div class="asset">
-        <img src="${i.image || ''}" alt="" onerror="this.style.visibility='hidden'">
-        <span class="sym" title="${i.name}">${i.symbol}</span>
-        <span class="amt">${num(i.amount, 4)}</span>
-        <span class="eur">${i.value != null ? money(i.value) : '—'}</span>
-      </div>`).join('');
+        <img src="${esc(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">
+        <span class="sym" title="${esc(i.name)}">${esc(i.symbol)}${i.unverified ? ' <small class="warn" title="Neoverený token">?</small>' : ''}</span>
+        <span class="amt">${esc(num(i.amount, 4))}</span>
+        <span class="eur">${i.value != null ? (i.unverified ? '<span class="warn">' + esc(money(i.value)) + '</span>' : esc(money(i.value))) : '—'}</span>
+      </div>`).join('') +
+      (hiddenScam ? `<p class="muted">Skrytých ${hiddenScam} tokenov označených ako podvod (tonapi.io).</p>` : '');
     $('assets').hidden = false;
 
     say(`Aktualizované ${new Date().toLocaleTimeString('sk-SK')} · ${items.length} aktív.`, 'ok');
   } catch (e) {
-    say('Zostatok sa nepodarilo načítať: ' + (e.message || e), 'err');
+    if (seq !== loadSeq) return;
+    say('Zostatok sa nepodarilo načítať: ' + errMsg(e) + '. Skús „Obnoviť zostatok“.', 'err');
   } finally {
-    $('btn-refresh').disabled = false;
+    if (seq === loadSeq) $('btn-refresh').disabled = false;
   }
 
-  loadTransactions(wallet);
+  if (seq === loadSeq) loadTransactions(wallet, seq);
 }
 
 /* ---------- história transakcií ---------- */
 
 function describeAction(action, addr) {
   const t = action.type;
+  const failed = action.status && action.status !== 'ok';
 
   if (t === 'TonTransfer' && action.TonTransfer) {
     const tr = action.TonTransfer;
-    const out = tr.sender && tr.sender.address === addr;
+    const out = tr.sender && sameAddr(tr.sender.address, addr);
     const amount = Number(tr.amount) / 1e9;
-    return { label: out ? 'Odoslané' : 'Prijaté', detail: `${out ? '-' : '+'}${num(amount)} TON`, cls: out ? 'down' : 'up' };
+    return { label: (out ? 'Odoslané' : 'Prijaté') + (failed ? ' (zlyhalo)' : ''), detail: `${out ? '−' : '+'}${num(amount)} TON`, cls: failed ? '' : (out ? 'down' : 'up') };
   }
 
   if (t === 'JettonTransfer' && action.JettonTransfer) {
     const tr = action.JettonTransfer;
-    const out = tr.sender && tr.sender.address === addr;
-    const dec = tr.jetton && tr.jetton.decimals != null ? tr.jetton.decimals : 9;
+    const out = tr.sender && sameAddr(tr.sender.address, addr);
+    const dec = tr.jetton && tr.jetton.decimals != null ? Number(tr.jetton.decimals) : 9;
     const amount = Number(tr.amount) / Math.pow(10, dec);
     const sym = (tr.jetton && tr.jetton.symbol) || '?';
-    return { label: out ? 'Odoslané' : 'Prijaté', detail: `${out ? '-' : '+'}${num(amount)} ${sym}`, cls: out ? 'down' : 'up' };
+    return { label: (out ? 'Odoslané' : 'Prijaté') + (failed ? ' (zlyhalo)' : ''), detail: `${out ? '−' : '+'}${num(amount)} ${sym}`, cls: failed ? '' : (out ? 'down' : 'up') };
   }
 
-  const labels = { ContractDeploy: 'Nasadenie kontraktu', NftItemTransfer: 'Prevod NFT', SmartContractExec: 'Volanie kontraktu' };
-  return { label: labels[t] || t || 'Iná udalosť', detail: '', cls: '' };
+  if (t === 'JettonSwap' && action.JettonSwap) {
+    return { label: 'Výmena' + (failed ? ' (zlyhalo)' : ''), detail: (action.simple_preview && action.simple_preview.value) || '', cls: '' };
+  }
+
+  const labels = { ContractDeploy: 'Aktivácia peňaženky', NftItemTransfer: 'Prevod NFT', SmartContractExec: 'Volanie kontraktu', JettonBurn: 'Spálenie tokenu', JettonMint: 'Mint tokenu' };
+  return { label: (labels[t] || t || 'Iná udalosť') + (failed ? ' (zlyhalo)' : ''), detail: '', cls: '' };
 }
 
-async function loadTransactions(wallet) {
+async function loadTransactions(wallet, seq) {
   const addr = wallet.account.address;
-  const base = apiBase(wallet.account.chain);
+  const base = apiBase(wallet);
+  const testnet = isTestnet(wallet);
 
   try {
-    const events = await getJSON(`${base}/accounts/${addr}/events?limit=8`);
-    const list = events.events || [];
+    const events = await getJSON(`${base}/accounts/${encodeURIComponent(addr)}/events?limit=8`);
+    if (seq !== loadSeq) return;
+    const list = (events && events.events) || [];
 
     if (!list.length) {
       $('txList').innerHTML = '<p class="muted">Zatiaľ žiadne transakcie.</p>';
@@ -542,81 +602,109 @@ async function loadTransactions(wallet) {
         const action = (ev.actions && ev.actions[0]) || { type: 'Unknown' };
         const d = describeAction(action, addr);
         const time = new Date(ev.timestamp * 1000).toLocaleString('sk-SK');
+        const link = `https://${testnet ? 'testnet.' : ''}tonviewer.com/transaction/${encodeURIComponent(ev.event_id)}`;
         return `<div class="tx">
-          <span class="tx-time">${time}</span>
-          <span class="tx-label">${d.label}</span>
-          <span class="tx-amt ${d.cls}">${d.detail}</span>
+          <span class="tx-time"><a href="${esc(link)}" target="_blank" rel="noopener">${esc(time)}</a>${ev.in_progress ? ' · čaká' : ''}</span>
+          <span class="tx-label">${esc(d.label)}</span>
+          <span class="tx-amt ${d.cls}">${esc(d.detail)}</span>
         </div>`;
       }).join('');
     }
     $('txs').hidden = false;
   } catch (e) {
-    $('txList').innerHTML = `<p class="muted">História sa nepodarila načítať: ${e.message || e}</p>`;
+    if (seq !== loadSeq) return;
+    $('txList').innerHTML = `<p class="muted">História sa nepodarila načítať: ${esc(errMsg(e))}</p>`;
     $('txs').hidden = false;
   }
 }
 
 /* ---------- stav pripojenia ---------- */
 
+let renderedAddr = null;
+
 function render(wallet) {
   const rail = $('rail');
 
   if (!wallet) {
+    renderedAddr = null;
+    loadSeq++;
     rail.dataset.state = 'waiting';
     $('railText').textContent = 'Čaká sa na pripojenie';
     ['panel', 'actions', 'total', 'assets', 'sendPanel', 'swapPanel', 'txs'].forEach(id => $(id).hidden = true);
     return;
   }
 
-  const addr = wallet.account.address;
+  const raw = wallet.account.address;
+  const nice = friendly(raw, isTestnet(wallet));
   rail.dataset.state = 'connected';
   $('railText').textContent = 'Pripojené';
-  $('v-wallet').textContent = wallet.device.appName + ' ' + wallet.device.appVersion;
-  $('v-address').innerHTML = `<a href="https://tonviewer.com/${addr}" target="_blank" rel="noopener">${addr}</a>`;
+  $('v-wallet').textContent = ((wallet.device && wallet.device.appName) || '') + ' ' + ((wallet.device && wallet.device.appVersion) || '');
+  $('v-address').innerHTML = `<a href="https://${isTestnet(wallet) ? 'testnet.' : ''}tonviewer.com/${encodeURIComponent(nice)}" target="_blank" rel="noopener">${esc(nice)}</a>`;
   $('v-chain').textContent = CHAINS[wallet.account.chain] || wallet.account.chain;
-  $('v-platform').textContent = wallet.device.platform;
+  $('v-platform').textContent = (wallet.device && wallet.device.platform) || '—';
   $('panel').hidden = false;
   $('actions').hidden = false;
   $('sendPanel').hidden = false;
-  $('swapPanel').hidden = false;
+  $('swapPanel').hidden = isTestnet(wallet);
 
+  // connectionRestored aj onStatusChange môžu prísť naraz — nenačítavaj dvakrát
+  if (renderedAddr === raw) return;
+  renderedAddr = raw;
   loadPortfolio(wallet);
 }
 
+tonConnectUI.onStatusChange(render, (err) => say('Pripojenie zlyhalo: ' + errMsg(err), 'err'));
 tonConnectUI.connectionRestored.then(() => render(tonConnectUI.wallet));
-tonConnectUI.onStatusChange(render);
 
 $('btn-refresh').addEventListener('click', () => {
   if (tonConnectUI.wallet) loadPortfolio(tonConnectUI.wallet);
 });
 
 $('btn-copy').addEventListener('click', async () => {
-  if (!tonConnectUI.wallet) return;
-  await navigator.clipboard.writeText(tonConnectUI.wallet.account.address);
+  const w = tonConnectUI.wallet;
+  if (!w) return;
+  const text = friendly(w.account.address, isTestnet(w));
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (_) {
+    // in-app prehliadače (TikTok, Messenger…) často nepovolia clipboard API
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (_) {}
+    ta.remove();
+    if (!ok) { say('Kopírovanie nie je povolené, adresa: ' + text); return; }
+  }
   say('Adresa skopírovaná.', 'ok');
 });
 
-$('btn-out').addEventListener('click', () => tonConnectUI.disconnect());
+$('btn-out').addEventListener('click', () => tonConnectUI.disconnect().catch(() => {}));
 
 /* ---------- odoslanie TON ---------- */
 
 // desatinný reťazec TON -> nanoTON (celočíselný string), bez zaokrúhľovacích chýb float
 function toNano(amountStr) {
-  const s = String(amountStr).trim();
+  const s = String(amountStr).trim().replace(',', '.');
   if (!/^\d+(\.\d+)?$/.test(s)) throw new Error('zlý formát');
   const [intPart, fracPart = ''] = s.split('.');
   if (fracPart.length > 9) throw new Error('príliš veľa desatinných miest');
-  const frac = fracPart.padEnd(9, '0');
-  return (BigInt(intPart) * 1000000000n + BigInt(frac || '0')).toString();
+  return (BigInt(intPart) * 1000000000n + BigInt(fracPart.padEnd(9, '0'))).toString();
+}
+
+// čitateľná adresa (48 znakov base64url, EQ/UQ/kQ/0Q…) alebo raw (0:64 hex)
+function validAddress(a) {
+  return /^[A-Za-z0-9_-]{48}$/.test(a) || /^-?\d:[0-9a-fA-F]{64}$/.test(a);
 }
 
 $('btn-send').addEventListener('click', async () => {
-  if (!tonConnectUI.wallet) return;
+  const w = tonConnectUI.wallet;
+  if (!w) return;
 
   const to = $('sendTo').value.trim();
   const amountStr = $('sendAmount').value.trim();
 
   if (!to) { say('Zadaj adresu príjemcu.', 'err'); return; }
+  if (!validAddress(to)) { say('Adresa príjemcu nemá platný TON formát (EQ…/UQ…).', 'err'); return; }
 
   let nano;
   try {
@@ -626,6 +714,10 @@ $('btn-send').addEventListener('click', async () => {
     say('Zadaj platnú sumu (napr. 1.5).', 'err');
     return;
   }
+  if (lastBalanceNano != null && BigInt(nano) > lastBalanceNano) {
+    say('Suma je vyššia ako zostatok v peňaženke.', 'err');
+    return;
+  }
 
   $('btn-send').disabled = true;
   say('Čaká sa na potvrdenie v peňaženke…');
@@ -633,13 +725,15 @@ $('btn-send').addEventListener('click', async () => {
   try {
     await tonConnectUI.sendTransaction({
       validUntil: Math.floor(Date.now() / 1000) + 300,
+      network: String(w.account.chain),
       messages: [{ address: to, amount: nano }]
     });
     say('Transakcia odoslaná. Zostatok sa aktualizuje o pár desiatok sekúnd.', 'ok');
     $('sendAmount').value = '';
-    setTimeout(() => { if (tonConnectUI.wallet) loadPortfolio(tonConnectUI.wallet); }, 8000);
+    setTimeout(() => { if (tonConnectUI.wallet) loadPortfolio(tonConnectUI.wallet); }, 12000);
   } catch (e) {
-    say('Transakcia sa neuskutočnila: ' + (e.message || e), 'err');
+    const m = errMsg(e);
+    say(isUserReject(m) ? 'Transakcia bola zrušená v peňaženke.' : 'Transakcia sa neuskutočnila: ' + m, isUserReject(m) ? '' : 'err');
   } finally {
     $('btn-send').disabled = false;
   }
@@ -677,8 +771,8 @@ function swapParams() {
 
 function showQuote(q) {
   $('swapQuote').innerHTML =
-    `Dostaneš asi <b>${q.receiveAmount} ${q.to}</b> (minimum ${q.minReceiveAmount}).<br>` +
-    `${q.rateLabel} · vplyv na cenu ${q.priceImpactLabel} · poplatok služby ${q.serviceFeeLabel} · sieť ~${q.networkFeeTon} TON`;
+    `Dostaneš asi <b>${esc(q.receiveAmount)} ${esc(q.to)}</b> (minimum ${esc(q.minReceiveAmount)}).<br>` +
+    `${esc(q.rateLabel)} · vplyv na cenu ${esc(q.priceImpactLabel)} · poplatok služby ${esc(q.serviceFeeLabel)} · sieť ~${esc(q.networkFeeTon)} TON`;
 }
 
 async function swapQuote() {
@@ -689,7 +783,7 @@ async function swapQuote() {
   $('swapQuote').textContent = 'Načítavam kurz…';
   try {
     const r = await fetch(SWAP_API + '/quote?' + new URLSearchParams(p));
-    const q = await r.json();
+    const q = await r.json().catch(() => ({}));
     if (seq !== swapSeq) return;
     if (!r.ok) throw new Error(q.error || ('API ' + r.status));
     showQuote(q);
@@ -715,7 +809,7 @@ $('btn-swap').addEventListener('click', async () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...p, userAddress: wallet.account.address })
     });
-    const data = await r.json();
+    const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || ('API ' + r.status));
     if (!data.quote || Number(data.quote.serviceFeeBps) !== SWAP_FEE_BPS || data.quote.referralAddress !== SWAP_REFERRAL) {
       throw new Error('poplatok služby nesedí, transakcia sa neodoslala');
@@ -723,7 +817,7 @@ $('btn-swap').addEventListener('click', async () => {
     if (!Array.isArray(data.messages) || data.messages.length !== 1) throw new Error('STON.fi nevrátil transakciu');
     showQuote(data.quote);
     say('Čaká sa na potvrdenie v peňaženke…');
-    await tonConnectUI.sendTransaction({ validUntil: data.validUntil, messages: data.messages });
+    await tonConnectUI.sendTransaction({ validUntil: data.validUntil, network: '-239', messages: data.messages });
     say('Výmena odoslaná. Tokeny prídu zvyčajne do minúty.', 'ok');
     $('swapAmount').value = '';
     setTimeout(() => { if (tonConnectUI.wallet) loadPortfolio(tonConnectUI.wallet); }, 15000);
