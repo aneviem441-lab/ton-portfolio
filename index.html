@@ -41,7 +41,9 @@
     padding: 4rem 1.25rem 5rem;
   }
 
-  main { width: 100%; max-width: 42rem; }
+  main { width: 100%; max-width: 42rem; min-width: 0; }
+  .total-value { overflow-wrap: anywhere; }
+  .tx-amt, .tx-label { overflow-wrap: anywhere; }
 
   .eyebrow {
     font-size: .75rem;
@@ -101,7 +103,7 @@
 
   .total-value {
     font-family: "Space Grotesk", system-ui, sans-serif;
-    font-size: clamp(2.6rem, 10vw, 4rem);
+    font-size: clamp(1.7rem, 8.5vw, 4rem);
     font-weight: 700;
     letter-spacing: -.035em;
     line-height: 1;
@@ -163,8 +165,8 @@
     font-size: .82rem; font-weight: 500;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  .asset .amt { flex: 1; font-size: .82rem; color: var(--muted); text-align: right; }
-  .asset .eur { flex: none; width: 6.5rem; font-size: .82rem; text-align: right; }
+  .asset .amt { flex: 1; min-width: 0; font-size: .82rem; color: var(--muted); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .asset .eur { flex: none; min-width: 6.5rem; font-size: .82rem; text-align: right; white-space: nowrap; }
 
   /* ---- actions ---- */
   .actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 2.5rem; }
@@ -255,8 +257,14 @@
   @media (max-width: 30rem) {
     .row { flex-direction: column; gap: .3rem; }
     .row dt { width: auto; }
-    .asset .sym { width: 4.5rem; }
-    .asset .eur { width: 5rem; }
+    .asset {
+      display: grid; grid-template-columns: 26px minmax(0, 1fr) auto;
+      grid-template-areas: "img sym eur" "img amt eur"; column-gap: .75rem; row-gap: .1rem;
+    }
+    .asset img { grid-area: img; }
+    .asset .sym { grid-area: sym; width: auto; }
+    .asset .amt { grid-area: amt; text-align: left; font-size: .74rem; }
+    .asset .eur { grid-area: eur; width: auto; align-self: center; }
     .tx { flex-direction: column; gap: .2rem; }
     .tx-time { width: auto; }
   }
