@@ -328,6 +328,7 @@
     .tx-time { width: auto; }
   }
 </style>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
 <main>
@@ -405,7 +406,7 @@
     </div>
   </section>
 
-  <section class="panel" id="swapPanel" hidden>
+  <section class="panel" id="swapPanel">
     <h2 data-i18n="swapTitle">Swap tokens</h2>
     <div class="send-form">
       <div class="swap-row">
@@ -424,6 +425,7 @@
       </div>
       <p class="quote" id="swapQuote" data-i18n="quoteEmpty">Enter an amount to see a live quote from STON.fi.</p>
       <button class="act" id="btn-swap" type="button" data-i18n="swapBtn">Swap</button>
+      <p class="hint"><a id="shareLink" href="#" rel="noopener">Share TON Portfolio</a></p>
       <p class="hint" data-i18n="swapHint">
         The swap goes through the STON.fi smart contract directly from your wallet, and the tokens come back to it. It includes a 1% service fee (STON.fi referral) and a network fee of about 0.3 TON, most of which is refunded. You always confirm the transaction in your wallet.
       </p>
@@ -1079,7 +1081,8 @@ function render(wallet) {
     loadSeq++;
     rail.dataset.state = 'waiting';
     $('railText').textContent = t('railWaiting');
-    ['panel', 'actions', 'total', 'assets', 'sendPanel', 'swapPanel', 'txs'].forEach(id => $(id).hidden = true);
+    ['panel', 'actions', 'total', 'assets', 'sendPanel', 'txs'].forEach(id => $(id).hidden = true);
+    $('swapPanel').hidden = false; // kurz vidno aj bez pripojenia
     return;
   }
 
@@ -1245,7 +1248,8 @@ async function swapQuote() {
 
 $('btn-swap').addEventListener('click', async () => {
   const wallet = tonConnectUI.wallet;
-  if (!wallet || swapBusy) return;
+  if (!wallet) { tonConnectUI.openModal(); return; }
+  if (swapBusy) return;
   if (String(wallet.account.chain) !== '-239') { say(t('swapMainnet'), 'err'); return; }
   const p = swapParams();
   if (p.from === p.to || !(Number(p.amount) > 0)) { say(t('swapNeed'), 'err'); return; }
@@ -1279,6 +1283,14 @@ $('btn-swap').addEventListener('click', async () => {
     $('btn-swap').disabled = false;
   }
 });
+
+$('shareLink').addEventListener('click', e => {
+  e.preventDefault();
+  const url = 'https://tonportfolio.app/', text = 'TON Portfolio – balances, send and swap on TON';
+  if (navigator.share) navigator.share({ title: 'TON Portfolio', text, url }).catch(() => {});
+  else window.open('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(text), '_blank', 'noopener');
+});
+if (window.Telegram && window.Telegram.WebApp) { try { window.Telegram.WebApp.ready(); window.Telegram.WebApp.expand(); } catch (e) {} }
 </script>
 </body>
 </html>
