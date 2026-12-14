@@ -132,6 +132,28 @@
 
   .total-sub { font-size: .8rem; color: var(--muted); margin: .6rem 0 0; }
   .up { color: var(--mint); } .down { color: var(--amber); }
+  .lede[hidden] { display: none; }
+
+  #assets:not(.all) .asset.extra { display: none; }
+  #btn-all { margin: .2rem 0 .9rem; }
+
+  details.more {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    padding: .9rem 1.25rem 1.1rem;
+    margin-bottom: 1.5rem;
+  }
+  details.more summary {
+    font-family: "Space Grotesk", system-ui, sans-serif;
+    font-size: .72rem; letter-spacing: .18em; text-transform: uppercase;
+    color: var(--muted); font-weight: 500; cursor: pointer;
+  }
+  details.more summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  details.more .panel {
+    border: 0; background: transparent;
+    padding-left: 0; padding-right: 0; margin-bottom: 0;
+  }
 
   /* ---- panels ---- */
   .panel {
@@ -340,9 +362,14 @@
       <button type="button" data-lang="ru" aria-pressed="false">RU</button>
     </nav>
   </header>
-  <h1 data-i18n="h1">Wallet and portfolio</h1>
-  <p class="lede" data-i18n="lede">
-    Connect your wallet and this page will load your TON balance, all jettons, and their current value in EUR, USD, CZK, or RUB. Data comes from the public tonapi.io API — your address is not sent anywhere else, and only information that is already public on the blockchain is read.
+  <h1 data-i18n="h1">Your balance</h1>
+  <div class="total" id="total" hidden>
+    <p class="total-label" data-i18n="totalLabel">Portfolio value</p>
+    <p class="total-value" id="totalValue">—</p>
+    <p class="total-sub" id="totalSub"></p>
+  </div>
+  <p class="lede" id="lede" data-i18n="lede">
+    Connect your wallet once. Next time you open this page, the amount in euros is already here. The address stays in this browser only.
   </p>
 
   <div class="settings">
@@ -362,16 +389,21 @@
 
   <div id="ton-connect"></div>
 
-  <div class="total" id="total" hidden>
-    <p class="total-label" data-i18n="totalLabel">Portfolio value</p>
-    <p class="total-value" id="totalValue">—</p>
-    <p class="total-sub" id="totalSub"></p>
-  </div>
-
   <section class="panel" id="assets" hidden>
     <h2 data-i18n="assets">Assets</h2>
     <div id="assetList"></div>
+    <button class="act" id="btn-all" type="button" hidden data-i18n="showAll">All tokens</button>
   </section>
+
+  <div class="actions" id="actions" hidden>
+    <button class="act" id="btn-refresh" data-i18n="refresh">Refresh balance</button>
+    <button class="act" id="btn-copy" data-i18n="copyAddr">Copy address</button>
+    <button class="act" id="btn-forget" type="button" hidden data-i18n="forget">Forget address</button>
+    <button class="act" id="btn-out" data-i18n="disconnect">Disconnect</button>
+  </div>
+
+  <details class="more" id="more">
+    <summary data-i18n="more">Send and swap</summary>
 
   <section class="panel" id="txs" hidden>
     <h2 data-i18n="txs">Recent transactions</h2>
@@ -431,12 +463,7 @@
       </p>
     </div>
   </section>
-
-  <div class="actions" id="actions" hidden>
-    <button class="act" id="btn-refresh" data-i18n="refresh">Refresh balance</button>
-    <button class="act" id="btn-copy" data-i18n="copyAddr">Copy address</button>
-    <button class="act" id="btn-out" data-i18n="disconnect">Disconnect</button>
-  </div>
+  </details>
 
   <p class="log" id="log"></p>
 
@@ -461,6 +488,35 @@ let CURRENCY = 'eur';
 try { CURRENCY = localStorage.getItem('tc_currency') || 'eur'; } catch (_) {}
 if (!CURRENCIES.includes(CURRENCY)) CURRENCY = 'eur';
 
+// Verejná adresa z TON Connect (0:64 hex). Ostáva len v tomto prehliadači, aby sa suma načítala aj bez nového pripojenia.
+const ADDR_RE = /^0:[0-9a-fA-F]{64}$/;
+function readSaved() {
+  try {
+    const address = localStorage.getItem('tc_addr');
+    const chain = localStorage.getItem('tc_chain') || '-239';
+    if (!ADDR_RE.test(address || '')) return null;
+    if (chain !== '-239' && chain !== '-3') return null;
+    return { address, chain };
+  } catch (_) { return null; }
+}
+function writeSaved(address, chain) {
+  try {
+    if (!ADDR_RE.test(address) || (chain !== '-239' && chain !== '-3')) return;
+    localStorage.setItem('tc_addr', address);
+    localStorage.setItem('tc_chain', chain);
+  } catch (_) {}
+}
+function clearSaved() {
+  try { localStorage.removeItem('tc_addr'); localStorage.removeItem('tc_chain'); } catch (_) {}
+}
+const chainOf = (w) => String((w && w.account && w.account.chain) || (w && w.chain) || '');
+const addressOf = (w) => (w && w.account && w.account.address) || (w && w.address) || '';
+function portfolioSource() {
+  const w = (typeof tonConnectUI !== 'undefined') ? tonConnectUI.wallet : null;
+  if (w && w.account && ADDR_RE.test(w.account.address)) return w;
+  return readSaved();
+}
+
 /* =========================================================== */
 
 const $ = (id) => document.getElementById(id);
@@ -478,11 +534,15 @@ const I18N = {
     title: "TON Portfolio — wallet and portfolio",
     metaDesc: "Connect a TON wallet with TON Connect: TON and jetton balances in EUR/USD/CZK/RUB, recent transactions, send TON, and swap via STON.fi.",
     langLabel: "Language",
-    h1: "Wallet and portfolio",
-    lede: "Connect your wallet and this page will load your TON balance, all jettons, and their current value in EUR, USD, CZK, or RUB. Data comes from the public tonapi.io API — your address is not sent anywhere else, and only information that is already public on the blockchain is read.",
+    h1: "Your balance",
+    lede: "Connect your wallet once. Next time you open this page, the amount in euros is already here. The address stays in this browser only.",
     currency: "Currency",
     railWaiting: "Waiting for connection",
     railConnected: "Connected",
+    railSaved: "Saved address",
+    showAll: "All tokens",
+    more: "Send and swap",
+    forget: "Forget address",
     totalLabel: "Portfolio value",
     assets: "Assets",
     txs: "Recent transactions",
@@ -560,11 +620,15 @@ const I18N = {
     title: "TON Portfolio — peňaženka a portfólio",
     metaDesc: "Pripoj TON peňaženku cez TON Connect: zostatok TON a jettonov v EUR/USD/CZK/RUB, posledné transakcie, odoslanie TON a výmena cez STON.fi.",
     langLabel: "Jazyk",
-    h1: "Peňaženka a portfólio",
-    lede: "Pripoj peňaženku a stránka načíta zostatok TON, všetky jettony a ich aktuálnu hodnotu v EUR, USD, CZK alebo RUB. Dáta idú z verejného tonapi.io — adresa nikam inam neodchádza, čítať sa dá len to, čo je aj tak na blockchaine verejné.",
+    h1: "Tvoj zostatok",
+    lede: "Pripoj peňaženku raz. Keď stránku otvoríš znova, suma v eurách tu už je. Adresa ostane len v tomto prehliadači.",
     currency: "Mena",
     railWaiting: "Čaká sa na pripojenie",
     railConnected: "Pripojené",
+    railSaved: "Uložená adresa",
+    showAll: "Všetky tokeny",
+    more: "Poslať a vymeniť",
+    forget: "Zabudnúť adresu",
     totalLabel: "Hodnota portfólia",
     assets: "Aktíva",
     txs: "Posledné transakcie",
@@ -642,11 +706,15 @@ const I18N = {
     title: "TON Portfolio — кошелёк и портфель",
     metaDesc: "Подключите TON-кошелёк через TON Connect: баланс TON и жетонов в EUR/USD/CZK/RUB, последние транзакции, перевод TON и обмен через STON.fi.",
     langLabel: "Язык",
-    h1: "Кошелёк и портфель",
-    lede: "Подключите кошелёк, и страница загрузит баланс TON, все жетоны и их текущую стоимость в EUR, USD, CZK или RUB. Данные берутся из публичного API tonapi.io — адрес больше никуда не отправляется, читается только то, что и так открыто в блокчейне.",
+    h1: "Твой баланс",
+    lede: "Подключите кошелёк один раз. Когда откроете страницу снова, сумма в евро уже будет здесь. Адрес остаётся только в этом браузере.",
     currency: "Валюта",
     railWaiting: "Ожидание подключения",
     railConnected: "Подключено",
+    railSaved: "Сохранённый адрес",
+    showAll: "Все токены",
+    more: "Отправить и обменять",
+    forget: "Забыть адрес",
     totalLabel: "Стоимость портфеля",
     assets: "Активы",
     txs: "Последние транзакции",
@@ -843,6 +911,7 @@ function setLang(lang, fromUser) {
       render(tonConnectUI.wallet);
       if (addr && $("swapAmount") && $("swapAmount").value) swapQuote();
     } else if (typeof tonConnectUI !== "undefined") {
+      renderedAddr = null;
       render(null);
     }
   }
@@ -869,7 +938,7 @@ const tonConnectUI = new TON_CONNECT_UI.TonConnectUI({
 });
 
 const CHAINS = { '-239': 'mainnet', '-3': 'testnet' };
-const isTestnet = (w) => String(w.account.chain) === '-3';
+const isTestnet = (w) => chainOf(w) === '-3';
 const apiBase = (w) => isTestnet(w) ? 'https://testnet.tonapi.io/v2' : 'https://tonapi.io/v2';
 
 // raw adresa (0:abcd…) -> čitateľná UQ…/EQ… adresa
@@ -885,7 +954,8 @@ $('currencySelect').value = CURRENCY;
 $('currencySelect').addEventListener('change', (e) => {
   CURRENCY = e.target.value;
   try { localStorage.setItem('tc_currency', CURRENCY); } catch (_) {}
-  if (tonConnectUI.wallet) loadPortfolio(tonConnectUI.wallet);
+  const src = portfolioSource();
+  if (src) loadPortfolio(src);
 });
 
 // z prices objektu vytiahne hodnotu bez ohľadu na veľkosť písmen kľúča
@@ -924,8 +994,9 @@ let lastBalanceNano = null;
 
 async function loadPortfolio(wallet) {
   const seq = ++loadSeq;
-  const addr = wallet.account.address;
+  const addr = addressOf(wallet);
   const base = apiBase(wallet);
+  if (!ADDR_RE.test(addr)) { say(t('loadBalFail', { err: 'address' }), 'err'); return; }
 
   say(t('loadingBal'));
   $('btn-refresh').disabled = true;
@@ -986,8 +1057,8 @@ async function loadPortfolio(wallet) {
       (unverifiedCount ? `<br>${esc(unverifiedNoteText(unverifiedCount))}` : '');
     $('total').hidden = false;
 
-    $('assetList').innerHTML = items.map(i => `
-      <div class="asset">
+    $('assetList').innerHTML = items.map((i, idx) => `
+      <div class="asset${idx >= 3 ? ' extra' : ''}">
         <img src="${esc(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">
         <span class="sym" title="${esc(i.name)}">${esc(i.symbol)}${i.unverified ? ' <small class="warn" title="' + esc(t('unverifiedTitle')) + '">?</small>' : ''}</span>
         <span class="amt">${esc(num(i.amount, 4))}</span>
@@ -995,6 +1066,8 @@ async function loadPortfolio(wallet) {
       </div>`).join('') +
       (hiddenScam ? `<p class="muted">${esc(hiddenScamText(hiddenScam))}</p>` : '');
     $('assets').hidden = false;
+    if (items.length <= 3) $('assets').classList.remove('all');
+    $('btn-all').hidden = items.length <= 3 || $('assets').classList.contains('all');
 
     say(t('updated', { time: new Date().toLocaleTimeString(localeOf()), phrase: phrase(items.length, 'asset') }), 'ok');
   } catch (e) {
@@ -1038,7 +1111,7 @@ function describeAction(action, addr) {
 }
 
 async function loadTransactions(wallet, seq) {
-  const addr = wallet.account.address;
+  const addr = addressOf(wallet);
   const base = apiBase(wallet);
   const testnet = isTestnet(wallet);
 
@@ -1073,50 +1146,75 @@ async function loadTransactions(wallet, seq) {
 /* ---------- stav pripojenia ---------- */
 
 let renderedAddr = null;
+let forgetting = false;
 
 function render(wallet) {
   const rail = $('rail');
+  if (forgetting) wallet = null;
 
-  if (!wallet) {
+  if (wallet && wallet.account && ADDR_RE.test(wallet.account.address)) {
+    writeSaved(wallet.account.address, String(wallet.account.chain));
+  }
+
+  const saved = wallet ? null : readSaved();
+  const src = (wallet && wallet.account) ? wallet : saved;
+
+  if (!src) {
     renderedAddr = null;
     loadSeq++;
     rail.dataset.state = 'waiting';
     $('railText').textContent = t('railWaiting');
+    $('lede').hidden = false;
     ['panel', 'actions', 'total', 'assets', 'sendPanel', 'txs'].forEach(id => $(id).hidden = true);
-    $('swapPanel').hidden = false; // kurz vidno aj bez pripojenia
+    $('swapPanel').hidden = false;
+    $('btn-forget').hidden = true;
+    $('btn-out').hidden = true;
     return;
   }
 
-  const raw = wallet.account.address;
-  const nice = friendly(raw, isTestnet(wallet));
+  const connected = !!(wallet && wallet.account);
+  const raw = addressOf(src);
+  const testnet = isTestnet(src);
+  const nice = friendly(raw, testnet);
   rail.dataset.state = 'connected';
-  $('railText').textContent = t('railConnected');
-  $('v-wallet').textContent = ((wallet.device && wallet.device.appName) || '') + ' ' + ((wallet.device && wallet.device.appVersion) || '');
-  $('v-address').innerHTML = `<a href="https://${isTestnet(wallet) ? 'testnet.' : ''}tonviewer.com/${encodeURIComponent(nice)}" target="_blank" rel="noopener">${esc(nice)}</a>`;
-  $('v-chain').textContent = CHAINS[wallet.account.chain] || wallet.account.chain;
-  $('v-platform').textContent = (wallet.device && wallet.device.platform) || '—';
+  $('railText').textContent = connected ? t('railConnected') : t('railSaved');
+  $('lede').hidden = true;
+  $('v-wallet').textContent = connected
+    ? ((wallet.device && wallet.device.appName) || '') + ' ' + ((wallet.device && wallet.device.appVersion) || '')
+    : '—';
+  $('v-address').innerHTML = `<a href="https://${testnet ? 'testnet.' : ''}tonviewer.com/${encodeURIComponent(nice)}" target="_blank" rel="noopener">${esc(nice)}</a>`;
+  $('v-chain').textContent = CHAINS[chainOf(src)] || chainOf(src);
+  $('v-platform').textContent = connected ? ((wallet.device && wallet.device.platform) || '—') : '—';
   $('panel').hidden = false;
   $('actions').hidden = false;
+  $('btn-forget').hidden = false;
+  $('btn-out').hidden = !connected;
   $('sendPanel').hidden = false;
-  $('swapPanel').hidden = isTestnet(wallet);
+  $('swapPanel').hidden = testnet;
 
   // connectionRestored aj onStatusChange môžu prísť naraz — nenačítavaj dvakrát
   if (renderedAddr === raw) return;
   renderedAddr = raw;
-  loadPortfolio(wallet);
+  loadPortfolio(src);
 }
 
 tonConnectUI.onStatusChange(render, (err) => say(t('connectFail', { err: errMsg(err) }), 'err'));
 tonConnectUI.connectionRestored.then(() => render(tonConnectUI.wallet));
 
 $('btn-refresh').addEventListener('click', () => {
-  if (tonConnectUI.wallet) loadPortfolio(tonConnectUI.wallet);
+  const src = portfolioSource();
+  if (src) loadPortfolio(src);
+});
+
+$('btn-all').addEventListener('click', () => {
+  $('assets').classList.add('all');
+  $('btn-all').hidden = true;
 });
 
 $('btn-copy').addEventListener('click', async () => {
-  const w = tonConnectUI.wallet;
-  if (!w) return;
-  const text = friendly(w.account.address, isTestnet(w));
+  const src = portfolioSource();
+  if (!src) return;
+  const text = friendly(addressOf(src), isTestnet(src));
   try {
     await navigator.clipboard.writeText(text);
   } catch (_) {
@@ -1132,6 +1230,20 @@ $('btn-copy').addEventListener('click', async () => {
 });
 
 $('btn-out').addEventListener('click', () => tonConnectUI.disconnect().catch(() => {}));
+
+$('btn-forget').addEventListener('click', () => {
+  forgetting = true;
+  clearSaved();
+  renderedAddr = null;
+  const wipe = () => {
+    clearSaved();
+    renderedAddr = null;
+    render(null);
+    forgetting = false;
+  };
+  if (tonConnectUI.wallet) tonConnectUI.disconnect().catch(() => {}).then(wipe);
+  else wipe();
+});
 
 /* ---------- odoslanie TON ---------- */
 
@@ -1151,7 +1263,7 @@ function validAddress(a) {
 
 $('btn-send').addEventListener('click', async () => {
   const w = tonConnectUI.wallet;
-  if (!w) return;
+  if (!w) { tonConnectUI.openModal(); return; }
 
   const to = $('sendTo').value.trim();
   const amountStr = $('sendAmount').value.trim();
