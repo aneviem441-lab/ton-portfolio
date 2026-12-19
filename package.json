@@ -1,0 +1,20 @@
+{
+  "name": "ton-portfolio",
+  "private": true,
+  "description": "TON Portfolio static app, gasless USDt helpers, and optional W5 relayer",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "typecheck": "tsc -p relayer/tsconfig.json --noEmit",
+    "build": "npm run typecheck && npm test && node --check js/gasless.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "@ton/core": "^0.63.1",
+    "@ton/crypto": "^4.0.2",
+    "@ton/ton": "^16.3.0",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}
