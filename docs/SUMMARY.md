@@ -4,6 +4,7 @@
 * [Connect a wallet](getting-started.md)
 * [View balances](balances.md)
 * [Send TON](send-ton.md)
+* [Gasless USDt](gasless-usdt.md)
 * [Swap tokens](swap-tokens.md)
 * [x402 / TON Swap API](x402-api.md)
 * [Security and privacy](security.md)

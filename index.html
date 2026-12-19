@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TON Portfolio — wallet and portfolio</title>
-<meta name="description" content="Connect a TON wallet with TON Connect: TON and jetton balances in EUR/USD/CZK/RUB, recent transactions, send TON, and swap via STON.fi.">
+<meta name="description" content="Connect a TON wallet with TON Connect: TON and jetton balances in EUR/USD/CZK/RUB, recent transactions, send TON, gasless USDt on W5, and swap via STON.fi.">
 <link rel="canonical" href="https://tonportfolio.app/">
 <meta name="theme-color" content="#0098ea">
 <meta property="og:type" content="website">
@@ -13,7 +13,7 @@
 <meta property="og:locale:alternate" content="ru_RU">
 <meta property="og:site_name" content="TON Portfolio">
 <meta property="og:title" content="TON Portfolio — wallet and portfolio">
-<meta property="og:description" content="Connect a TON wallet with TON Connect: TON and jetton balances in EUR/USD/CZK/RUB, recent transactions, send TON, and swap via STON.fi.">
+<meta property="og:description" content="Connect a TON wallet with TON Connect: TON and jetton balances in EUR/USD/CZK/RUB, recent transactions, send TON, gasless USDt on W5, and swap via STON.fi.">
 <meta property="og:url" content="https://tonportfolio.app/">
 <meta property="og:image" content="https://tonportfolio.app/og-image.png">
 <meta property="og:image:type" content="image/png">
@@ -22,7 +22,7 @@
 <meta property="og:image:alt" content="TON Portfolio — connect a wallet and see your TON balance in EUR, USD, CZK, or RUB">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="TON Portfolio — wallet and portfolio">
-<meta name="twitter:description" content="Connect a TON wallet with TON Connect: TON and jetton balances in EUR/USD/CZK/RUB, recent transactions, send TON, and swap via STON.fi.">
+<meta name="twitter:description" content="Connect a TON wallet with TON Connect: TON and jetton balances in EUR/USD/CZK/RUB, recent transactions, send TON, gasless USDt on W5, and swap via STON.fi.">
 <meta name="twitter:image" content="https://tonportfolio.app/og-image.png">
 <meta name="twitter:image:alt" content="TON Portfolio — connect a wallet and see your TON balance in EUR, USD, CZK, or RUB">
 <link rel="icon" type="image/png" href="icon-180.png">
@@ -249,6 +249,12 @@
   }
   .quote { font-size: .78rem; line-height: 1.7; color: var(--muted); margin: 0; }
   .quote b { color: var(--text); font-weight: 500; }
+  .fee-box {
+    font-size: .78rem; line-height: 1.7; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 8px; padding: .7rem .85rem; margin: 0;
+  }
+  .fee-box b { color: var(--text); font-weight: 500; }
+  .fee-box .warn { display: inline; }
 
   .log {
     font-size: .78rem; line-height: 1.7; color: var(--muted);
@@ -403,7 +409,7 @@
   </div>
 
   <details class="more" id="more">
-    <summary data-i18n="more">Send and swap</summary>
+    <summary data-i18n="more">Send, gasless USDt and swap</summary>
 
   <section class="panel" id="txs" hidden>
     <h2 data-i18n="txs">Recent transactions</h2>
@@ -434,6 +440,26 @@
       <button class="act" id="btn-send" type="button" data-i18n="sendBtn">Send</button>
       <p class="hint" data-i18n="sendHint">
         You always confirm the transaction in your wallet — this app only proposes it. It does not add a comment or memo; if the destination (for example an exchange deposit address) requires one, send it from your wallet app instead, or the payment may not be credited correctly.
+      </p>
+    </div>
+  </section>
+
+  <section class="panel" id="gaslessPanel">
+    <h2 data-i18n="gaslessTitle">Gasless USDt</h2>
+    <div class="send-form">
+      <p class="hint" id="gaslessStatus">Connect a W5 wallet to send USDt without holding TON.</p>
+      <div>
+        <label for="gaslessTo" data-i18n="sendTo">Recipient address</label>
+        <input type="text" id="gaslessTo" data-i18n-placeholder="sendToPh" placeholder="EQ... or UQ...">
+      </div>
+      <div>
+        <label for="gaslessAmount" data-i18n="gaslessAmount">Amount (USDt)</label>
+        <input type="text" id="gaslessAmount" inputmode="decimal" placeholder="0.0">
+      </div>
+      <p class="fee-box" id="gaslessQuote">Enter a recipient and amount to see the live USDt balance, network fee, and service fee.</p>
+      <button class="act" id="btn-gasless" type="button" data-i18n="gaslessBtn">Send USDt gasless</button>
+      <p class="hint" data-i18n="gaslessHint">
+        For W5 wallets (wallet_v5r1), for example Tonkeeper W5. You sign in your wallet; this page never sees your keys. The network fee is paid in USDt through the gasless relay. A service fee of 0.25 USDt goes to Wallet Jožo. You confirm every signature in your wallet.
       </p>
     </div>
   </section>
@@ -474,7 +500,13 @@
   </p>
 </main>
 
-<script src="https://unpkg.com/@tonconnect/ui@5.0.4/dist/tonconnect-ui.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@tonconnect/ui@6.2.1/dist/tonconnect-ui.min.js" crossorigin="anonymous"></script>
+<script type="module">
+  import * as TonCore from 'https://esm.sh/@ton/core@0.63.1';
+  window.TonCore = TonCore;
+  window.dispatchEvent(new Event('ton-core-ready'));
+</script>
+<script src="js/gasless.js"></script>
 <script>
 /* ===========================================================
    NASTAVENIE
@@ -532,7 +564,7 @@ const isUserReject = (m) => /reject|cancel|declin|abort/i.test(m);
 const I18N = {
   en: {
     title: "TON Portfolio — wallet and portfolio",
-    metaDesc: "Connect a TON wallet with TON Connect: TON and jetton balances in EUR/USD/CZK/RUB, recent transactions, send TON, and swap via STON.fi.",
+    metaDesc: "Connect a TON wallet with TON Connect: TON and jetton balances in EUR/USD/CZK/RUB, recent transactions, send TON, gasless USDt on W5, and swap via STON.fi.",
     langLabel: "Language",
     h1: "Your balance",
     lede: "Connect your wallet once. Next time you open this page, the amount in euros is already here. The address stays in this browser only.",
@@ -541,7 +573,7 @@ const I18N = {
     railConnected: "Connected",
     railSaved: "Saved address",
     showAll: "All tokens",
-    more: "Send and swap",
+    more: "Send, gasless USDt and swap",
     forget: "Forget address",
     totalLabel: "Portfolio value",
     assets: "Assets",
@@ -614,11 +646,30 @@ const I18N = {
     stonNoTx: "STON.fi did not return a transaction",
     swapSent: "Swap sent. Tokens usually arrive within a minute.",
     swapCancel: "The swap was cancelled in the wallet.",
-    swapFail: "The swap did not go through: {err}"
+    swapFail: "The swap did not go through: {err}",
+    gaslessTitle: "Gasless USDt",
+    gaslessAmount: "Amount (USDt)",
+    gaslessBtn: "Send USDt gasless",
+    gaslessConnect: "Connect a W5 wallet to send USDt without holding TON.",
+    gaslessQuoteEmpty: "Enter a recipient and amount to see the live USDt balance, network fee, and service fee.",
+    gaslessHint: "For W5 wallets (wallet_v5r1), for example Tonkeeper W5. You sign in your wallet; this page never sees your keys. The network fee is paid in USDt through the gasless relay. A service fee of 0.25 USDt goes to Wallet Jožo. You confirm every signature in your wallet.",
+    gaslessNeedW5: "Gasless USDt needs a W5 wallet (wallet_v5r1). This account is {version}. Switch to Tonkeeper W5 or another W5 wallet.",
+    gaslessNeedSign: "This wallet cannot sign a gasless message. Update Tonkeeper or use a W5 wallet that supports TON Connect signMessage.",
+    gaslessMainnet: "Gasless USDt works only on TON mainnet.",
+    gaslessLoading: "Loading USDt balance and gasless fee…",
+    gaslessEstimateFail: "Could not load the gasless estimate: {err}",
+    gaslessNoUsdt: "This wallet has no USDt to send.",
+    gaslessQuote: "USDt balance <b>{bal}</b><br>Recipient gets <b>{amount} USDt</b><br>Network gasless fee <b>{net} USDt</b> now, plus about <b>{feeNet} USDt</b> for the service-fee transfer<br>Service fee <b>{fee} USDt</b> to Wallet Jožo <b>{wallet}</b><br>Total from this wallet <b>{total} USDt</b>",
+    gaslessStep1: "Step 1 of 2: confirm the USDt transfer in your wallet…",
+    gaslessStep2: "Step 2 of 2: confirm the 0.25 USDt service fee in your wallet…",
+    gaslessSent: "Gasless USDt sent. The balance will update in a few dozen seconds.",
+    gaslessCancel: "The gasless transfer was cancelled in the wallet.",
+    gaslessFail: "The gasless transfer did not go through: {err}",
+    gaslessFeeUnpaid: "The recipient transfer was sent, but the service fee was not confirmed: {err}"
   },
   sk: {
     title: "TON Portfolio — peňaženka a portfólio",
-    metaDesc: "Pripoj TON peňaženku cez TON Connect: zostatok TON a jettonov v EUR/USD/CZK/RUB, posledné transakcie, odoslanie TON a výmena cez STON.fi.",
+    metaDesc: "Pripoj TON peňaženku cez TON Connect: zostatok TON a jettonov v EUR/USD/CZK/RUB, posledné transakcie, odoslanie TON, gasless USDt na W5 a výmena cez STON.fi.",
     langLabel: "Jazyk",
     h1: "Tvoj zostatok",
     lede: "Pripoj peňaženku raz. Keď stránku otvoríš znova, suma v eurách tu už je. Adresa ostane len v tomto prehliadači.",
@@ -627,7 +678,7 @@ const I18N = {
     railConnected: "Pripojené",
     railSaved: "Uložená adresa",
     showAll: "Všetky tokeny",
-    more: "Poslať a vymeniť",
+    more: "Poslať, gasless USDt a vymeniť",
     forget: "Zabudnúť adresu",
     totalLabel: "Hodnota portfólia",
     assets: "Aktíva",
@@ -700,11 +751,30 @@ const I18N = {
     stonNoTx: "STON.fi nevrátil transakciu",
     swapSent: "Výmena odoslaná. Tokeny prídu zvyčajne do minúty.",
     swapCancel: "Výmena bola zrušená v peňaženke.",
-    swapFail: "Výmena sa neuskutočnila: {err}"
+    swapFail: "Výmena sa neuskutočnila: {err}",
+    gaslessTitle: "Gasless USDt",
+    gaslessAmount: "Suma (USDt)",
+    gaslessBtn: "Poslať USDt bez TON",
+    gaslessConnect: "Pripoj W5 peňaženku a pošli USDt aj bez TON na plyn.",
+    gaslessQuoteEmpty: "Zadaj príjemcu a sumu. Ukáže sa živý zostatok USDt, sieťový poplatok a poplatok služby.",
+    gaslessHint: "Pre W5 peňaženky (wallet_v5r1), napríklad Tonkeeper W5. Podpisuješ vo svojej peňaženke; táto stránka tvoje kľúče nevidí. Sieťový poplatok sa platí v USDt cez gasless relay. Poplatok služby 0,25 USDt ide na peňaženku Jožo. Každý podpis potvrdzuješ v peňaženke.",
+    gaslessNeedW5: "Gasless USDt potrebuje W5 peňaženku (wallet_v5r1). Tento účet je {version}. Prejdi na Tonkeeper W5 alebo inú W5 peňaženku.",
+    gaslessNeedSign: "Táto peňaženka nevie podpísať gasless správu. Aktualizuj Tonkeeper alebo použi W5 peňaženku s TON Connect signMessage.",
+    gaslessMainnet: "Gasless USDt funguje len na TON mainnete.",
+    gaslessLoading: "Načítavam zostatok USDt a gasless poplatok…",
+    gaslessEstimateFail: "Odhad gasless poplatku sa nepodarilo načítať: {err}",
+    gaslessNoUsdt: "Táto peňaženka nemá USDt na odoslanie.",
+    gaslessQuote: "Zostatok USDt <b>{bal}</b><br>Príjemca dostane <b>{amount} USDt</b><br>Sieťový gasless poplatok <b>{net} USDt</b> teraz, plus asi <b>{feeNet} USDt</b> za prevod poplatku služby<br>Poplatok služby <b>{fee} USDt</b> na peňaženku Jožo <b>{wallet}</b><br>Spolu z tejto peňaženky <b>{total} USDt</b>",
+    gaslessStep1: "Krok 1 z 2: potvrď prevod USDt v peňaženke…",
+    gaslessStep2: "Krok 2 z 2: potvrď poplatok služby 0,25 USDt v peňaženke…",
+    gaslessSent: "Gasless USDt odoslané. Zostatok sa aktualizuje o pár desiatok sekúnd.",
+    gaslessCancel: "Gasless prevod bol zrušený v peňaženke.",
+    gaslessFail: "Gasless prevod sa neuskutočnil: {err}",
+    gaslessFeeUnpaid: "Prevod príjemcovi odišiel, ale poplatok služby nebol potvrdený: {err}"
   },
   ru: {
     title: "TON Portfolio — кошелёк и портфель",
-    metaDesc: "Подключите TON-кошелёк через TON Connect: баланс TON и жетонов в EUR/USD/CZK/RUB, последние транзакции, перевод TON и обмен через STON.fi.",
+    metaDesc: "Подключите TON-кошелёк через TON Connect: баланс TON и жетонов в EUR/USD/CZK/RUB, последние транзакции, перевод TON, gasless USDt на W5 и обмен через STON.fi.",
     langLabel: "Язык",
     h1: "Твой баланс",
     lede: "Подключите кошелёк один раз. Когда откроете страницу снова, сумма в евро уже будет здесь. Адрес остаётся только в этом браузере.",
@@ -713,7 +783,7 @@ const I18N = {
     railConnected: "Подключено",
     railSaved: "Сохранённый адрес",
     showAll: "Все токены",
-    more: "Отправить и обменять",
+    more: "Отправить, gasless USDt и обменять",
     forget: "Забыть адрес",
     totalLabel: "Стоимость портфеля",
     assets: "Активы",
@@ -786,7 +856,26 @@ const I18N = {
     stonNoTx: "STON.fi не вернул транзакцию",
     swapSent: "Обмен отправлен. Токены обычно приходят в течение минуты.",
     swapCancel: "Обмен отменён в кошельке.",
-    swapFail: "Обмен не состоялся: {err}"
+    swapFail: "Обмен не состоялся: {err}",
+    gaslessTitle: "Gasless USDt",
+    gaslessAmount: "Сумма (USDt)",
+    gaslessBtn: "Отправить USDt без TON",
+    gaslessConnect: "Подключите кошелёк W5, чтобы отправить USDt без TON на комиссию.",
+    gaslessQuoteEmpty: "Введите получателя и сумму — появятся живой баланс USDt, сетевая комиссия и комиссия сервиса.",
+    gaslessHint: "Для кошельков W5 (wallet_v5r1), например Tonkeeper W5. Вы подписываете в своём кошельке; эта страница не видит ваши ключи. Сетевая комиссия оплачивается в USDt через gasless-ретранслятор. Комиссия сервиса 0,25 USDt идёт на кошелёк Jožo. Каждую подпись вы подтверждаете в кошельке.",
+    gaslessNeedW5: "Для gasless USDt нужен кошелёк W5 (wallet_v5r1). Этот аккаунт — {version}. Переключитесь на Tonkeeper W5 или другой кошелёк W5.",
+    gaslessNeedSign: "Этот кошелёк не умеет подписывать gasless-сообщение. Обновите Tonkeeper или используйте кошелёк W5 с TON Connect signMessage.",
+    gaslessMainnet: "Gasless USDt работает только в сети TON mainnet.",
+    gaslessLoading: "Загружаю баланс USDt и gasless-комиссию…",
+    gaslessEstimateFail: "Не удалось загрузить gasless-оценку: {err}",
+    gaslessNoUsdt: "На этом кошельке нет USDt для отправки.",
+    gaslessQuote: "Баланс USDt <b>{bal}</b><br>Получатель получит <b>{amount} USDt</b><br>Сетевая gasless-комиссия <b>{net} USDt</b> сейчас, плюс около <b>{feeNet} USDt</b> за перевод комиссии сервиса<br>Комиссия сервиса <b>{fee} USDt</b> на кошелёк Jožo <b>{wallet}</b><br>Всего с этого кошелька <b>{total} USDt</b>",
+    gaslessStep1: "Шаг 1 из 2: подтвердите перевод USDt в кошельке…",
+    gaslessStep2: "Шаг 2 из 2: подтвердите комиссию сервиса 0,25 USDt в кошельке…",
+    gaslessSent: "Gasless USDt отправлен. Баланс обновится через несколько десятков секунд.",
+    gaslessCancel: "Gasless-перевод отменён в кошельке.",
+    gaslessFail: "Gasless-перевод не состоялся: {err}",
+    gaslessFeeUnpaid: "Перевод получателю отправлен, но комиссия сервиса не подтверждена: {err}"
   }
 };
 
@@ -916,6 +1005,7 @@ function setLang(lang, fromUser) {
     }
   }
   if (typeof swapQuote === "function" && $("swapAmount") && $("swapAmount").value) swapQuote();
+  if (typeof refreshGaslessQuote === "function") refreshGaslessQuote();
 }
 
 applyStaticLang();
@@ -933,6 +1023,7 @@ const tonConnectUI = new TON_CONNECT_UI.TonConnectUI({
   buttonRootId: 'ton-connect',
   uiPreferences: { theme: 'DARK' },
   language: 'en',
+  analytics: { mode: 'off' },
   // po potvrdení v peňaženke sa mobil vráti späť do prehliadača / appky, z ktorej prišiel
   actionsConfiguration: { returnStrategy: 'back' }
 });
@@ -1167,6 +1258,8 @@ function render(wallet) {
     $('lede').hidden = false;
     ['panel', 'actions', 'total', 'assets', 'sendPanel', 'txs'].forEach(id => $(id).hidden = true);
     $('swapPanel').hidden = false;
+    $('gaslessPanel').hidden = false;
+    if (typeof resetGaslessUi === 'function') resetGaslessUi();
     $('btn-forget').hidden = true;
     $('btn-out').hidden = true;
     return;
@@ -1191,6 +1284,8 @@ function render(wallet) {
   $('btn-out').hidden = !connected;
   $('sendPanel').hidden = false;
   $('swapPanel').hidden = testnet;
+  $('gaslessPanel').hidden = testnet;
+  if (!testnet && typeof loadGaslessState === 'function') loadGaslessState(src);
 
   // connectionRestored aj onStatusChange môžu prísť naraz — nenačítavaj dvakrát
   if (renderedAddr === raw) return;
@@ -1394,6 +1489,305 @@ $('btn-swap').addEventListener('click', async () => {
   } finally {
     swapBusy = false;
     $('btn-swap').disabled = false;
+  }
+});
+
+/* ---------- gasless USDt (W5) ---------- */
+
+const USDT_MASTER = 'EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs';
+const GASLESS_FEE_WALLET = 'UQCELV4NjXEKds3t_JO0axEwfi58nq0GpVtfuXKj84qyIx0f';
+const GASLESS_SERVICE_FEE_USDT = '0.25';
+const GASLESS_RELAYER_URL = ''; // optional custom W5 relayer, e.g. https://relayer.example
+let gaslessSeq = 0;
+let gaslessQuoteSeq = 0;
+let gaslessTimer = null;
+let gaslessBusy = false;
+let gaslessState = { isW5: false, known: false, version: '', usdt: 0n, publicKey: '', jettonWallet: '', relay: '' };
+
+function gaslessApiRoot() {
+  return (GASLESS_RELAYER_URL || '').replace(/\/$/, '');
+}
+
+function resetGaslessUi() {
+  gaslessState = { isW5: false, known: false, version: '', usdt: 0n, publicKey: '', jettonWallet: '', relay: '' };
+  if ($('gaslessStatus')) $('gaslessStatus').textContent = t('gaslessConnect');
+  if ($('gaslessQuote')) $('gaslessQuote').textContent = t('gaslessQuoteEmpty');
+}
+
+async function waitForTonCore() {
+  if (window.TonCore && window.TonGasless) return;
+  await new Promise((resolve, reject) => {
+    const tmr = setTimeout(() => reject(new Error('TON core library is not loaded')), 12000);
+    const done = () => {
+      if (window.TonCore && window.TonGasless) { clearTimeout(tmr); resolve(); }
+    };
+    window.addEventListener('ton-core-ready', done, { once: true });
+    const iv = setInterval(() => { if (window.TonCore && window.TonGasless) { clearInterval(iv); done(); } }, 50);
+    setTimeout(() => clearInterval(iv), 12000);
+  });
+}
+
+async function postJSON(url, body) {
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || ('API ' + r.status));
+  return data;
+}
+
+function walletPublicKey(wallet) {
+  return (wallet && wallet.account && wallet.account.publicKey) || '';
+}
+
+function walletSupportsSignMessage(wallet) {
+  const features = wallet && wallet.device && wallet.device.features;
+  if (!Array.isArray(features)) return typeof tonConnectUI.signMessage === 'function';
+  return features.some((f) => f === 'SignMessage' || (f && f.name === 'SignMessage'));
+}
+
+async function loadGaslessState(wallet) {
+  const seq = ++gaslessSeq;
+  if (!$('gaslessStatus')) return;
+  if (!wallet || !addressOf(wallet)) { resetGaslessUi(); return; }
+  if (isTestnet(wallet) || chainOf(wallet) !== '-239') {
+    $('gaslessStatus').textContent = t('gaslessMainnet');
+    return;
+  }
+  $('gaslessStatus').textContent = t('gaslessLoading');
+  try {
+    await waitForTonCore();
+    const G = window.TonGasless;
+    const addr = addressOf(wallet);
+    const base = apiBase(wallet);
+    const account = await getJSON(`${base}/accounts/${encodeURIComponent(addr)}`);
+    if (seq !== gaslessSeq) return;
+    let detected = G.detectW5FromAccount(account);
+    if (!detected.known && wallet.account && wallet.account.walletStateInit) {
+      detected = G.detectW5FromStateInit(wallet.account.walletStateInit);
+    }
+    gaslessState.known = detected.known;
+    gaslessState.isW5 = detected.isW5;
+    gaslessState.version = detected.version || 'unknown';
+    if (detected.known && !detected.isW5) {
+      $('gaslessStatus').textContent = t('gaslessNeedW5', { version: gaslessState.version });
+      $('gaslessQuote').textContent = t('gaslessNeedW5', { version: gaslessState.version });
+      return;
+    }
+    if (!walletSupportsSignMessage(wallet) || typeof tonConnectUI.signMessage !== 'function') {
+      $('gaslessStatus').textContent = t('gaslessNeedSign');
+    } else {
+      $('gaslessStatus').textContent = detected.isW5 ? '' : t('gaslessNeedW5', { version: gaslessState.version || 'unknown' });
+    }
+
+    let pk = walletPublicKey(wallet);
+    if (!pk) {
+      const pkRes = await getJSON(`${base}/accounts/${encodeURIComponent(addr)}/publickey`);
+      pk = (pkRes && pkRes.public_key) || '';
+    }
+    gaslessState.publicKey = pk;
+
+    const jet = await getJSON(`${base}/accounts/${encodeURIComponent(addr)}/jettons/${encodeURIComponent(USDT_MASTER)}`);
+    if (seq !== gaslessSeq) return;
+    gaslessState.usdt = jet && jet.balance != null ? BigInt(jet.balance) : 0n;
+    gaslessState.jettonWallet = jet && jet.wallet_address && jet.wallet_address.address ? jet.wallet_address.address : '';
+
+    const cfgUrl = gaslessApiRoot() ? (gaslessApiRoot() + '/v1/config') : (base + '/gasless/config');
+    const cfg = await getJSON(cfgUrl);
+    if (seq !== gaslessSeq) return;
+    gaslessState.relay = (cfg && (cfg.relay_address || cfg.relayAddress)) || '';
+    refreshGaslessQuote();
+  } catch (e) {
+    if (seq !== gaslessSeq) return;
+    $('gaslessStatus').textContent = t('gaslessEstimateFail', { err: errMsg(e) });
+  }
+}
+
+async function estimateGaslessStep(wallet, amountUnits, destination) {
+  const G = window.TonGasless;
+  const addr = addressOf(wallet);
+  if (!gaslessState.jettonWallet) {
+    const base = apiBase(wallet);
+    const method = await getJSON(`${base}/blockchain/accounts/${encodeURIComponent(USDT_MASTER)}/methods/get_wallet_address?args=${encodeURIComponent(addr)}`);
+    const jw = method && method.decoded && (method.decoded.jetton_wallet_address || method.decoded.jettonWalletAddress);
+    if (!jw) throw new Error('USDt wallet');
+    gaslessState.jettonWallet = jw;
+  }
+  if (!gaslessState.relay) throw new Error('relay');
+  const built = G.buildJettonTransferMessage({
+    jettonWallet: gaslessState.jettonWallet,
+    amount: amountUnits,
+    destination,
+    responseDestination: gaslessState.relay
+  });
+  const base = apiBase(wallet);
+  const raw = await postJSON(`${base}/gasless/estimate/${encodeURIComponent(USDT_MASTER)}`, {
+    wallet_address: addr,
+    wallet_public_key: gaslessState.publicKey,
+    messages: [{ boc: built.bocHex }],
+    throw_error_if_not_enough_jettons: false,
+    return_emulation: false
+  });
+  return G.normalizeEstimate(raw);
+}
+
+async function refreshGaslessQuote() {
+  const wallet = tonConnectUI.wallet;
+  if (!$('gaslessQuote')) return;
+  if (!wallet) { $('gaslessQuote').textContent = t('gaslessQuoteEmpty'); return; }
+  if (gaslessState.known && !gaslessState.isW5) {
+    $('gaslessQuote').textContent = t('gaslessNeedW5', { version: gaslessState.version });
+    return;
+  }
+  const to = ($('gaslessTo') && $('gaslessTo').value.trim()) || '';
+  const amountStr = ($('gaslessAmount') && $('gaslessAmount').value.trim()) || '';
+  if (!to || !amountStr) {
+    $('gaslessQuote').innerHTML = t('gaslessQuote', {
+      bal: esc(window.TonGasless ? window.TonGasless.formatUsdt(gaslessState.usdt) : '—'),
+      amount: '—', net: '—', feeNet: '—',
+      fee: esc(GASLESS_SERVICE_FEE_USDT),
+      wallet: esc(GASLESS_FEE_WALLET),
+      total: '—'
+    });
+    return;
+  }
+  const seq = ++gaslessQuoteSeq;
+  $('gaslessQuote').textContent = t('gaslessLoading');
+  try {
+    await waitForTonCore();
+    const G = window.TonGasless;
+    if (!G.validAddress(to)) throw new Error(t('badAddr'));
+    const amount = G.parseUsdt(amountStr);
+    if (amount <= 0n) throw new Error(t('badAmount'));
+    if (!gaslessState.publicKey) throw new Error('public key');
+    const transferEst = await estimateGaslessStep(wallet, amount, to);
+    const feeEst = await estimateGaslessStep(wallet, G.serviceFeeUnits(GASLESS_SERVICE_FEE_USDT), GASLESS_FEE_WALLET);
+    if (seq !== gaslessQuoteSeq) return;
+    const totals = G.quoteTotals({
+      amount,
+      serviceFee: GASLESS_SERVICE_FEE_USDT,
+      networkFee: transferEst.commission,
+      feeNetworkFee: feeEst.commission
+    });
+    $('gaslessQuote').innerHTML = t('gaslessQuote', {
+      bal: esc(G.formatUsdt(gaslessState.usdt)),
+      amount: esc(G.formatUsdt(totals.amount)),
+      net: esc(G.formatUsdt(totals.networkFee)),
+      feeNet: esc(G.formatUsdt(totals.feeNetworkFee)),
+      fee: esc(G.formatUsdt(totals.serviceFee)),
+      wallet: esc(GASLESS_FEE_WALLET),
+      total: esc(G.formatUsdt(totals.total))
+    });
+    if (!G.hasEnoughUsdt(gaslessState.usdt, totals)) {
+      $('gaslessQuote').innerHTML += '<br><span class="warn">' + esc(t('overBalance')) + '</span>';
+    }
+  } catch (e) {
+    if (seq !== gaslessQuoteSeq) return;
+    $('gaslessQuote').textContent = t('gaslessEstimateFail', { err: errMsg(e) });
+  }
+}
+
+async function signAndRelay(wallet, estimate) {
+  const G = window.TonGasless;
+  const signed = await tonConnectUI.signMessage({
+    validUntil: estimate.validUntil,
+    network: String(wallet.account.chain),
+    messages: estimate.messages
+  });
+  const internalBoc = signed && (signed.internalBoc || (signed.response && signed.response.internalBoc));
+  if (!internalBoc) throw new Error('wallet did not return a signed message');
+  const wrapped = G.wrapInternalBoc(internalBoc);
+  const relayer = gaslessApiRoot();
+  if (relayer) {
+    return postJSON(relayer + '/v1/send', {
+      walletPublicKey: gaslessState.publicKey,
+      walletAddress: addressOf(wallet),
+      boc: wrapped.bocHex,
+      signedBodyBoc: G.extractSignedBody(internalBoc).bodyBocHex
+    });
+  }
+  return postJSON(apiBase(wallet) + '/gasless/send', {
+    wallet_public_key: gaslessState.publicKey,
+    boc: wrapped.bocHex
+  });
+}
+
+['gaslessTo', 'gaslessAmount'].forEach((id) => {
+  if (!$(id)) return;
+  $(id).addEventListener('input', () => {
+    clearTimeout(gaslessTimer);
+    gaslessTimer = setTimeout(refreshGaslessQuote, 400);
+  });
+});
+
+$('btn-gasless').addEventListener('click', async () => {
+  const wallet = tonConnectUI.wallet;
+  if (!wallet) { tonConnectUI.openModal(); return; }
+  if (gaslessBusy) return;
+  if (String(wallet.account.chain) !== '-239') { say(t('gaslessMainnet'), 'err'); return; }
+
+  const to = $('gaslessTo').value.trim();
+  const amountStr = $('gaslessAmount').value.trim();
+  if (!to) { say(t('enterAddr'), 'err'); return; }
+
+  gaslessBusy = true;
+  $('btn-gasless').disabled = true;
+  try {
+    await waitForTonCore();
+    const G = window.TonGasless;
+    if (!G.validAddress(to)) { say(t('badAddr'), 'err'); return; }
+    let amount;
+    try {
+      amount = G.parseUsdt(amountStr);
+      if (amount <= 0n) throw new Error();
+    } catch {
+      say(t('badAmount'), 'err');
+      return;
+    }
+    if (gaslessState.known && !gaslessState.isW5) {
+      say(t('gaslessNeedW5', { version: gaslessState.version }), 'err');
+      return;
+    }
+    if (!walletSupportsSignMessage(wallet) || typeof tonConnectUI.signMessage !== 'function') {
+      say(t('gaslessNeedSign'), 'err');
+      return;
+    }
+    if (gaslessState.usdt === 0n) { say(t('gaslessNoUsdt'), 'err'); return; }
+
+    say(t('gaslessLoading'));
+    const transferEst = await estimateGaslessStep(wallet, amount, to);
+    const feeEst = await estimateGaslessStep(wallet, G.serviceFeeUnits(GASLESS_SERVICE_FEE_USDT), GASLESS_FEE_WALLET);
+    const totals = G.quoteTotals({
+      amount,
+      serviceFee: GASLESS_SERVICE_FEE_USDT,
+      networkFee: transferEst.commission,
+      feeNetworkFee: feeEst.commission
+    });
+    if (!G.hasEnoughUsdt(gaslessState.usdt, totals)) { say(t('overBalance'), 'err'); return; }
+
+    say(t('gaslessStep1'));
+    await signAndRelay(wallet, transferEst);
+    try {
+      say(t('gaslessStep2'));
+      const feeEst2 = await estimateGaslessStep(wallet, G.serviceFeeUnits(GASLESS_SERVICE_FEE_USDT), GASLESS_FEE_WALLET);
+      await signAndRelay(wallet, feeEst2);
+    } catch (feeErr) {
+      const m = errMsg(feeErr);
+      say(t('gaslessFeeUnpaid', { err: m }), isUserReject(m) ? '' : 'err');
+      setTimeout(() => { if (tonConnectUI.wallet) loadPortfolio(tonConnectUI.wallet); }, 12000);
+      return;
+    }
+    say(t('gaslessSent'), 'ok');
+    $('gaslessAmount').value = '';
+    setTimeout(() => { if (tonConnectUI.wallet) loadPortfolio(tonConnectUI.wallet); loadGaslessState(tonConnectUI.wallet); }, 12000);
+  } catch (e) {
+    const m = errMsg(e);
+    say(isUserReject(m) ? t('gaslessCancel') : t('gaslessFail', { err: m }), isUserReject(m) ? '' : 'err');
+  } finally {
+    gaslessBusy = false;
+    $('btn-gasless').disabled = false;
   }
 });
 
