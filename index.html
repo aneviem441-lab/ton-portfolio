@@ -341,6 +341,57 @@
     border-color: var(--blue);
   }
 
+  /* ---- Mira AI promo ---- */
+  .mira-promo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .85rem 1.15rem;
+    margin: 0 0 1.5rem;
+    padding: .95rem 1.15rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background:
+      linear-gradient(135deg, rgba(0,152,234,.14), transparent 58%),
+      var(--surface);
+  }
+  .mira-promo-copy { min-width: 0; }
+  .mira-promo-kicker {
+    margin: 0 0 .28rem;
+    font-family: "Space Grotesk", system-ui, sans-serif;
+    font-size: .66rem;
+    font-weight: 500;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--blue);
+  }
+  .mira-promo-text {
+    margin: 0;
+    font-size: .82rem;
+    line-height: 1.55;
+    color: var(--text);
+  }
+  .mira-promo-cta {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+    font-size: .8rem;
+    font-weight: 500;
+    letter-spacing: .04em;
+    color: #041018;
+    background: var(--blue);
+    border: 1px solid var(--blue);
+    border-radius: 10px;
+    padding: .62rem 1rem;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .2s, border-color .2s, color .2s;
+  }
+  .mira-promo-cta:hover { background: #33adf0; border-color: #33adf0; color: #041018; }
+  .mira-promo-cta:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+
   @media (max-width: 30rem) {
     .row { flex-direction: column; gap: .3rem; }
     .row dt { width: auto; }
@@ -354,6 +405,12 @@
     .asset .eur { grid-area: eur; width: auto; align-self: center; }
     .tx { flex-direction: column; gap: .2rem; }
     .tx-time { width: auto; }
+    .mira-promo {
+      flex-direction: column;
+      align-items: stretch;
+      padding: .9rem 1rem;
+    }
+    .mira-promo-cta { width: 100%; }
   }
 </style>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -407,6 +464,14 @@
     <button class="act" id="btn-forget" type="button" hidden data-i18n="forget">Forget address</button>
     <button class="act" id="btn-out" data-i18n="disconnect">Disconnect</button>
   </div>
+
+  <aside class="mira-promo" id="miraPromo" aria-labelledby="miraPromoText">
+    <div class="mira-promo-copy">
+      <p class="mira-promo-kicker">Mira AI</p>
+      <p class="mira-promo-text" id="miraPromoText" data-i18n="miraCopy">Mira AI in Telegram — Fast AI assistant directly inside Telegram</p>
+    </div>
+    <a class="mira-promo-cta" id="miraPromoCta" href="https://partner.mira.tg/jozef-herak" target="_blank" rel="noopener noreferrer" data-i18n="miraCta">Try Mira</a>
+  </aside>
 
   <details class="more" id="more">
     <summary data-i18n="more">Send, gasless USDt and swap</summary>
@@ -599,6 +664,8 @@ const I18N = {
     refresh: "Refresh balance",
     copyAddr: "Copy address",
     disconnect: "Disconnect",
+    miraCopy: "Mira AI in Telegram — Fast AI assistant directly inside Telegram",
+    miraCta: "Try Mira",
     footer: "This page is non-custodial: it only reads public blockchain data (tonapi.io) and proposes transactions — you must confirm every payment and swap in your wallet. It has no access to your keys or passwords and cannot create or withdraw funds. Prices are indicative; for small jettons they may be inaccurate. A token marked with <code>?</code> is not verified by tonapi.io.",
     tcMissing: "The TON Connect library failed to load. Check your connection and reload the page.",
     netDown: "network unavailable",
@@ -704,6 +771,8 @@ const I18N = {
     refresh: "Obnoviť zostatok",
     copyAddr: "Kopírovať adresu",
     disconnect: "Odpojiť",
+    miraCopy: "Mira AI v Telegrame — Rýchly AI asistent priamo v Telegrame",
+    miraCta: "Vyskúšať Mira",
     footer: "Táto appka je nekustodiálna. Stránka iba číta verejné dáta z blockchainu (tonapi.io) a navrhuje transakcie — každú platbu aj výmenu musíš sám potvrdiť vo svojej peňaženke. Nemá prístup k tvojim kľúčom ani heslám a nevie vytvárať ani vracať peniaze. Ceny sú orientačné; pri malých jettonoch môžu byť nepresné. Token so znakom <code>?</code> nie je overený tonapi.io.",
     tcMissing: "Knižnicu TON Connect sa nepodarilo načítať. Skontroluj pripojenie a obnov stránku.",
     netDown: "sieť nedostupná",
@@ -809,6 +878,8 @@ const I18N = {
     refresh: "Обновить баланс",
     copyAddr: "Копировать адрес",
     disconnect: "Отключить",
+    miraCopy: "Mira AI в Telegram — Быстрый ИИ-ассистент прямо в Telegram",
+    miraCta: "Попробовать Mira",
     footer: "Это некастодиальное приложение: страница только читает публичные данные блокчейна (tonapi.io) и предлагает транзакции — каждый платёж и обмен нужно подтвердить в своём кошельке. У неё нет доступа к вашим ключам или паролям, она не может создавать и выводить средства. Цены ориентировочные; у небольших жетонов они могут быть неточными. Токен со знаком <code>?</code> не проверен tonapi.io.",
     tcMissing: "Не удалось загрузить библиотеку TON Connect. Проверьте соединение и обновите страницу.",
     netDown: "сеть недоступна",
