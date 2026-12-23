@@ -10,7 +10,7 @@ TON Portfolio vie navrhnúť prevod USDt aj vtedy, keď má používateľ na W5 
 2. Otvorí **Gasless USDt**.
 3. Stránka cez TonAPI (iba čítanie) overí, či je účet `wallet_v5r1`. Pri v4r2 alebo inom type ukáže vysvetlenie.
 4. Načíta živý zostatok USDt a odhad sieťového poplatku v USDt.
-5. Pred podpisom ukáže príjemcu, sumu, sieťový gasless poplatok a poplatok služby **0.25 USDt** na peňaženku Jožo `UQCELV4NjXEKds3t_JO0axEwfi58nq0GpVtfuXKj84qyIx0f`.
+5. Pred podpisom ukáže príjemcu, sumu, sieťový gasless poplatok a poplatok služby **0.25 USDt** na peňaženku Jožo `UQA_TtrfVDBciAkZFFEeflzRKDnKJIWpWV6Xwf_MoizIhcfq`.
 6. Podpíše v Tonkeeperi cez TON Connect `signMessage` (W5). Podpis sa odošle do TonAPI Gasless, nie ako bežná transakcia platená TON.
 
 Predvolený tok cez verejné TonAPI Gasless v2 zvláda jeden prevod USDt plus províziu relayera. Preto ide prevod príjemcovi a poplatok služby ako dva podpisy za sebou. Oba sú gasless.

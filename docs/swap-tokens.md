@@ -21,7 +21,7 @@ The hint under the button states two things, as text on the page rather than as 
 
 The live quote line is separate. It shows the fields returned by the swap service: the amount you receive, a minimum, a rate label, a price-impact label, a service-fee label, and a network fee in TON. Those displayed labels are whatever the service sends back.
 
-Before the page will open the wallet, it also checks the quote numbers. The service fee must be 100 basis points (1%), and the referral address must be `UQCELV4NjXEKds3t_JO0axEwfi58nq0GpVtfuXKj84qyIx0f`. If either check fails, the page shows **poplatok služby nesedí, transakcia sa neodoslala** (the service fee does not match, the transaction was not sent) and does not call the wallet.
+Before the page will open the wallet, it also checks the quote numbers. The service fee must be 100 basis points (1%), and the referral address must be `UQA_TtrfVDBciAkZFFEeflzRKDnKJIWpWV6Xwf_MoizIhcfq`. If either check fails, the page shows **poplatok služby nesedí, transakcia sa neodoslala** (the service fee does not match, the transaction was not sent) and does not call the wallet.
 
 ## Quote
 
@@ -57,7 +57,7 @@ The page then requires all of the following before it contacts the wallet:
 
 - the response includes a quote
 - `serviceFeeBps` is 100
-- `referralAddress` is `UQCELV4NjXEKds3t_JO0axEwfi58nq0GpVtfuXKj84qyIx0f`
+- `referralAddress` is `UQA_TtrfVDBciAkZFFEeflzRKDnKJIWpWV6Xwf_MoizIhcfq`
 - `messages` is a list of exactly one message
 
 If the service returns no transaction message, the page shows **STON.fi nevrátil transakciu** (STON.fi did not return a transaction). If the HTTP request fails, it shows the error from the service or the status code.

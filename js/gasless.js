@@ -14,7 +14,7 @@
   const USDT_MASTER = 'EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs';
   const USDT_MASTER_RAW = '0:b113a994b5024a16719f69139328eb759596c38a25f59028b146fecdc3621dfe';
   const USDT_DECIMALS = 6;
-  const FEE_WALLET = 'UQCELV4NjXEKds3t_JO0axEwfi58nq0GpVtfuXKj84qyIx0f';
+  const FEE_WALLET = 'UQA_TtrfVDBciAkZFFEeflzRKDnKJIWpWV6Xwf_MoizIhcfq';
   const SERVICE_FEE_USDT = '0.25';
   const JETTON_TRANSFER_OP = 0xf8a7ea5;
   const JETTON_SEND_TON = '50000000'; // 0.05 TON attached to each jetton transfer

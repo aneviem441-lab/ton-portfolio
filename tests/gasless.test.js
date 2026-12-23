@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { Address, Cell, beginCell, loadMessageRelaxed } = require('@ton/core');
 const g = require('../js/gasless.js');
 
-const RECIPIENT = 'UQCELV4NjXEKds3t_JO0axEwfi58nq0GpVtfuXKj84qyIx0f';
+const RECIPIENT = 'UQA_TtrfVDBciAkZFFEeflzRKDnKJIWpWV6Xwf_MoizIhcfq';
 const RELAY = '0:7ae5056c3fd9406f9bbbe7c7089cd4c40801d9075486cbedb7ce12df119eacf1';
 const JETTON_WALLET = '0:4a608fb63e3cb201ed29f6e2affe559fd765e9d28b59735ec708770da4310c5b';
 

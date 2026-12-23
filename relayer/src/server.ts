@@ -10,7 +10,7 @@ const CORS_ORIGIN = process.env.CORS_ORIGIN || 'https://tonportfolio.app';
 const TONAPI_BASE = (process.env.TONAPI_BASE || 'https://tonapi.io').replace(/\/$/, '');
 const TONAPI_KEY = process.env.TONAPI_KEY || '';
 const USDT_MASTER = process.env.USDT_MASTER || 'EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs';
-const FEE_WALLET = process.env.GASLESS_FEE_WALLET || 'UQCELV4NjXEKds3t_JO0axEwfi58nq0GpVtfuXKj84qyIx0f';
+const FEE_WALLET = process.env.GASLESS_FEE_WALLET || 'UQA_TtrfVDBciAkZFFEeflzRKDnKJIWpWV6Xwf_MoizIhcfq';
 const SERVICE_FEE = process.env.GASLESS_SERVICE_FEE_USDT || '0.25';
 const DRY_RUN = String(process.env.RELAYER_DRY_RUN || '1') !== '0';
 const MNEMONIC = (process.env.RELAYER_MNEMONIC || '').trim();

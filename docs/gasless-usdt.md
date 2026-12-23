@@ -16,7 +16,7 @@ After a mainnet wallet is connected, the page:
 - loads the live USDt balance
 - estimates the live gasless network fee in USDt
 
-The quote shows the recipient, the USDt amount, the network gasless fee, and the service fee of **0.25 USDt** to Wallet Jožo `UQCELV4NjXEKds3t_JO0axEwfi58nq0GpVtfuXKj84qyIx0f`.
+The quote shows the recipient, the USDt amount, the network gasless fee, and the service fee of **0.25 USDt** to Wallet Jožo `UQA_TtrfVDBciAkZFFEeflzRKDnKJIWpWV6Xwf_MoizIhcfq`.
 
 ## Two signatures on the public TonAPI relay
 
