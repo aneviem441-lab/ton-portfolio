@@ -241,6 +241,10 @@
   .send-form button { align-self: flex-start; }
 
   .swap-row { display: flex; gap: .6rem; }
+  .tonp-buy { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; margin: 1rem 0; padding: .8rem 1rem; border: 1px solid rgba(56,189,248,.45); border-radius: 12px; }
+  .tonp-buy span { display: block; font-size: .85rem; opacity: .85; }
+  .tonp-buy-actions { display: flex; align-items: center; gap: .8rem; }
+  .tonp-buy-actions a { font-size: .85rem; }
   .swap-row > div { flex: 1; }
   .send-form select {
     font-family: inherit; font-size: .85rem; color: var(--text);
@@ -473,6 +477,17 @@
     <a class="mira-promo-cta" id="miraPromoCta" href="https://partner.mira.tg/jozef-herak" target="_blank" rel="noopener noreferrer" data-i18n="miraCta">Try Mira</a>
   </aside>
 
+  <aside class="tonp-buy" id="tonpBuy">
+    <div>
+      <strong>TON Portfolio (TONP)</strong>
+      <span data-i18n="tonpBuyText">Official token of this app, tradable on STON.fi.</span>
+    </div>
+    <div class="tonp-buy-actions">
+      <button class="act" type="button" id="btn-buy-tonp" data-i18n="tonpBuyBtn">Buy TONP</button>
+      <a href="https://t.me/Jojo1809bot/app?startapp=buy_tonp" target="_blank" rel="noopener" data-i18n="tonpBuyTg">Buy in Telegram</a>
+    </div>
+  </aside>
+
   <details class="more" id="more">
     <summary data-i18n="more">Send, gasless USDt and swap</summary>
 
@@ -660,6 +675,9 @@ const I18N = {
     amount: "Amount",
     quoteEmpty: "Enter an amount to see a live quote from STON.fi.",
     swapBtn: "Swap",
+    tonpBuyText: "Official token of this app, tradable on STON.fi.",
+    tonpBuyBtn: "Buy TONP",
+    tonpBuyTg: "Buy in Telegram",
     swapHint: "The swap goes through the STON.fi smart contract directly from your wallet, and the tokens come back to it. It includes a 1% service fee (STON.fi referral) and a network fee of about 0.3 TON, most of which is refunded. You always confirm the transaction in your wallet.",
     refresh: "Refresh balance",
     copyAddr: "Copy address",
@@ -767,6 +785,9 @@ const I18N = {
     amount: "Suma",
     quoteEmpty: "Zadaj sumu a ukáže sa živý kurz zo STON.fi.",
     swapBtn: "Vymeniť",
+    tonpBuyText: "Oficiálny token tejto aplikácie, obchodovateľný na STON.fi.",
+    tonpBuyBtn: "Kúpiť TONP",
+    tonpBuyTg: "Kúpiť v Telegrame",
     swapHint: "Výmena ide cez smart kontrakt STON.fi priamo z tvojej peňaženky, tokeny prídu späť do nej. Obsahuje poplatok služby 1 % (STON.fi referral) a sieťový poplatok asi 0,3 TON, ktorý sa z väčšej časti vráti. Transakciu vždy potvrdzuješ v peňaženke.",
     refresh: "Obnoviť zostatok",
     copyAddr: "Kopírovať adresu",
@@ -874,6 +895,9 @@ const I18N = {
     amount: "Сумма",
     quoteEmpty: "Введите сумму, и появится актуальный курс со STON.fi.",
     swapBtn: "Обменять",
+    tonpBuyText: "Официальный токен этого приложения, торгуется на STON.fi.",
+    tonpBuyBtn: "Купить TONP",
+    tonpBuyTg: "Купить в Telegram",
     swapHint: "Обмен идёт через смарт-контракт STON.fi напрямую из вашего кошелька, токены возвращаются в него. Включена комиссия сервиса 1% (реферальная комиссия STON.fi) и сетевая комиссия около 0,3 TON, большая часть которой возвращается. Транзакцию вы всегда подтверждаете в кошельке.",
     refresh: "Обновить баланс",
     copyAddr: "Копировать адрес",
@@ -1475,7 +1499,7 @@ $('btn-send').addEventListener('click', async () => {
 const SWAP_API = 'https://preauth-terminal.onrender.com/api/swap';
 const SWAP_FEE_BPS = 100;
 const SWAP_REFERRAL = 'UQA_TtrfVDBciAkZFFEeflzRKDnKJIWpWV6Xwf_MoizIhcfq';
-const SWAP_TOKENS = ['TON', 'USDT', 'NOT', 'DOGS', 'STON'];
+const SWAP_TOKENS = ['TON', 'USDT', 'NOT', 'DOGS', 'STON', 'TONP'];
 let swapSeq = 0;
 let swapTimer = null;
 let swapBusy = false;
@@ -1491,6 +1515,20 @@ let swapBusy = false;
   $('swapTo').addEventListener('change', changed);
   $('swapAmount').addEventListener('input', changed);
 })();
+
+// "Buy TONP": open the swap section with GRAM -> TONP and 0.05 GRAM,
+// which stays under the 5% price-impact limit while the TONP pool is small.
+function selectTonpBuy() {
+  $('more').open = true;
+  $('swapFrom').value = 'TON';
+  $('swapTo').value = 'TONP';
+  const amt = Number(String($('swapAmount').value).replace(',', '.'));
+  if (!(amt > 0) || amt > 0.05) $('swapAmount').value = '0.05';
+  swapQuote();
+  $('swapPanel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+$('btn-buy-tonp').addEventListener('click', selectTonpBuy);
+if (new URLSearchParams(location.search).get('buy') === 'TONP') selectTonpBuy();
 
 function swapParams() {
   return {
