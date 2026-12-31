@@ -16,7 +16,7 @@ Connecting uses the TON Connect button. Sending and swapping call TON Connect `s
 
 Disconnect (**Odpojiť**) clears the connected view on the page. It does not broadcast a transaction.
 
-The page writes the selected currency into browser local storage under the key `tc_currency`, and the language under `tc_lang`. A profile session token, when sign-in succeeds, is kept in session storage under `tc_profile_session`. It does not write a seed phrase or a private key. Restoring a previous connection is done by the TON Connect library when the page loads (`connectionRestored`). The page does not document or copy that library’s own storage.
+The page writes the selected currency into browser local storage under the key `tc_currency`, and the language under `tc_lang`. After the first successful TON Connect connection for a wallet, it also writes `ime_new_user_sent_<address>` so the iMe Ads `new_user` conversion is not sent again for that address. A profile session token, when sign-in succeeds, is kept in session storage under `tc_profile_session`. It does not write a seed phrase or a private key. Restoring a previous connection is done by the TON Connect library when the page loads (`connectionRestored`). The page does not document or copy that library’s own storage.
 
 The Users API key and Images API key stay on the profile Worker. The browser never receives them.
 
@@ -45,6 +45,7 @@ These load when you open the page, before a wallet is connected:
 
 - `@tonconnect/ui` 5.0.4 from `https://unpkg.com/@tonconnect/ui@5.0.4/dist/tonconnect-ui.min.js`
 - Fonts from `https://fonts.googleapis.com` and `https://fonts.gstatic.com` (Space Grotesk and IBM Plex Mono)
+- The iMe Ads pixel from `https://ad.api.imem.me/static/pixel-v2.min.js`. It reads `click_id` from the landing URL and keeps it in a first-party cookie for 30 days. The conversion call `imeads('new_user')` sends no wallet address or other personal data.
 - The manifest, `tonconnect-manifest.json`, from the same site as the page
 
 The manifest contains the app name, the site URL, and the icon URL. It contains no keys.

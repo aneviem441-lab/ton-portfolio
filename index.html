@@ -632,6 +632,11 @@
   </p>
 </main>
 
+<script>
+  window.iMeAdsLayer = window.iMeAdsLayer || [];
+  function imeads() { iMeAdsLayer.push(arguments); }
+</script>
+<script async src="https://ad.api.imem.me/static/pixel-v2.min.js" data-pk="pub_kPa_5EA6u6oMILHyhRe30g"></script>
 <script src="https://unpkg.com/@tonconnect/ui@6.2.1/dist/tonconnect-ui.min.js" crossorigin="anonymous"></script>
 <script type="module">
   import * as TonCore from 'https://esm.sh/@ton/core@0.63.1';
@@ -1516,11 +1521,27 @@ function render(wallet) {
   if (typeof loadProfile === 'function') loadProfile(wallet || src);
 }
 
+function trackImeNewUser(wallet) {
+  try {
+    if (!wallet || !wallet.account) return;
+    const addr = addressOf(wallet);
+    if (!ADDR_RE.test(addr)) return;
+    const key = 'ime_new_user_sent_' + addr;
+    if (localStorage.getItem(key)) return;
+    imeads('new_user');
+    localStorage.setItem(key, '1');
+  } catch (_) {}
+}
+
 tonConnectUI.onStatusChange((wallet) => {
   render(wallet);
+  if (wallet) trackImeNewUser(wallet);
   if (!wallet) prepareTonProof();
 }, (err) => say(t('connectFail', { err: errMsg(err) }), 'err'));
-tonConnectUI.connectionRestored.then(() => render(tonConnectUI.wallet));
+tonConnectUI.connectionRestored.then(() => {
+  render(tonConnectUI.wallet);
+  if (tonConnectUI.wallet) trackImeNewUser(tonConnectUI.wallet);
+});
 
 $('btn-refresh').addEventListener('click', () => {
   const src = portfolioSource();
