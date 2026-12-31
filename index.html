@@ -345,6 +345,25 @@
     border-color: var(--blue);
   }
 
+  /* ---- profile ---- */
+  .profile-head {
+    display: flex; align-items: center; gap: 1rem;
+    padding: .9rem 0 1.1rem;
+  }
+  .profile-avatar {
+    width: 64px; height: 64px; border-radius: 50%;
+    object-fit: cover; background: var(--line); flex: none;
+  }
+  .profile-avatar[hidden] { display: none; }
+  .profile-fallback {
+    width: 64px; height: 64px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--line); color: var(--muted); font-size: .7rem;
+    letter-spacing: .08em; text-transform: uppercase; flex: none;
+  }
+  .profile-fallback[hidden] { display: none; }
+  .profile-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+
   /* ---- Mira AI promo ---- */
   .mira-promo {
     display: flex;
@@ -469,6 +488,39 @@
     <button class="act" id="btn-out" data-i18n="disconnect">Disconnect</button>
   </div>
 
+  <section class="panel" id="profilePanel" hidden>
+    <h2 data-i18n="profileTitle">Profile</h2>
+    <div class="profile-head">
+      <img class="profile-avatar" id="profileAvatar" alt="" width="128" height="128" hidden>
+      <div class="profile-fallback" id="profileFallback">ID</div>
+      <div>
+        <p class="muted" id="profileStatus" data-i18n="profileIdle">Connect a wallet to load your profile.</p>
+        <div class="profile-actions">
+          <button class="act" type="button" id="btn-avatar" data-i18n="profileUpload">Upload avatar</button>
+          <button class="act" type="button" id="btn-avatar-remove" data-i18n="profileRemove">Remove avatar</button>
+        </div>
+        <input type="file" id="profileFile" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden>
+      </div>
+    </div>
+    <div class="send-form">
+      <div>
+        <label for="profileName" data-i18n="profileName">Display name</label>
+        <input type="text" id="profileName" maxlength="40" data-i18n-placeholder="profileNamePh" placeholder="Your name">
+      </div>
+      <div>
+        <label for="profileCurrency" data-i18n="currency">Currency</label>
+        <select id="profileCurrency">
+          <option value="eur">EUR</option>
+          <option value="usd">USD</option>
+          <option value="czk">CZK</option>
+          <option value="rub">RUB</option>
+        </select>
+      </div>
+      <button class="act" type="button" id="btn-profile-save" data-i18n="profileSave">Save profile</button>
+      <p class="hint" data-i18n="profileHint">Your profile is tied to this wallet. The page never stores API keys. If the profile service is unavailable, balances and transfers still work.</p>
+    </div>
+  </section>
+
   <aside class="mira-promo" id="miraPromo" aria-labelledby="miraPromoText">
     <div class="mira-promo-copy">
       <p class="mira-promo-kicker">Mira AI</p>
@@ -587,6 +639,7 @@
   window.dispatchEvent(new Event('ton-core-ready'));
 </script>
 <script src="js/gasless.js"></script>
+<script src="js/profile.js"></script>
 <script>
 /* ===========================================================
    NASTAVENIE
@@ -750,7 +803,25 @@ const I18N = {
     gaslessSent: "Gasless USDt sent. The balance will update in a few dozen seconds.",
     gaslessCancel: "The gasless transfer was cancelled in the wallet.",
     gaslessFail: "The gasless transfer did not go through: {err}",
-    gaslessFeeUnpaid: "The recipient transfer was sent, but the service fee was not confirmed: {err}"
+    gaslessFeeUnpaid: "The recipient transfer was sent, but the service fee was not confirmed: {err}",
+    profileTitle: "Profile",
+    profileIdle: "Connect a wallet to load your profile.",
+    profileLoading: "Loading profile…",
+    profileNeedProof: "Reconnect the wallet to sign in to your profile.",
+    profileUnavailable: "Profile service is unavailable. Balances and transfers still work.",
+    profileSaved: "Profile saved.",
+    profileSaveFail: "Could not save the profile: {err}",
+    profileName: "Display name",
+    profileNamePh: "Your name",
+    profileUpload: "Upload avatar",
+    profileRemove: "Remove avatar",
+    profileSave: "Save profile",
+    profileHint: "Your profile is tied to this wallet. The page never stores API keys. If the profile service is unavailable, balances and transfers still work.",
+    profileBadType: "Use a JPEG, PNG, WebP, GIF, or AVIF image.",
+    profileBadSize: "The avatar must be 10 MB or smaller.",
+    profileAvatarSaved: "Avatar updated.",
+    profileAvatarRemoved: "Avatar removed.",
+    profileAvatarFail: "Could not update the avatar: {err}"
   },
   sk: {
     title: "TON Portfolio — peňaženka a portfólio",
@@ -860,7 +931,25 @@ const I18N = {
     gaslessSent: "Gasless USDt odoslané. Zostatok sa aktualizuje o pár desiatok sekúnd.",
     gaslessCancel: "Gasless prevod bol zrušený v peňaženke.",
     gaslessFail: "Gasless prevod sa neuskutočnil: {err}",
-    gaslessFeeUnpaid: "Prevod príjemcovi odišiel, ale poplatok služby nebol potvrdený: {err}"
+    gaslessFeeUnpaid: "Prevod príjemcovi odišiel, ale poplatok služby nebol potvrdený: {err}",
+    profileTitle: "Profil",
+    profileIdle: "Pripoj peňaženku a načíta sa tvoj profil.",
+    profileLoading: "Načítavam profil…",
+    profileNeedProof: "Znova pripoj peňaženku a podpíš prihlásenie k profilu.",
+    profileUnavailable: "Služba profilu je nedostupná. Zostatky a prevody fungujú ďalej.",
+    profileSaved: "Profil uložený.",
+    profileSaveFail: "Profil sa nepodarilo uložiť: {err}",
+    profileName: "Zobrazované meno",
+    profileNamePh: "Tvoje meno",
+    profileUpload: "Nahrať avatar",
+    profileRemove: "Odstrániť avatar",
+    profileSave: "Uložiť profil",
+    profileHint: "Profil je viazaný na túto peňaženku. Stránka neukladá API kľúče. Ak služba profilu nejde, zostatky a prevody fungujú ďalej.",
+    profileBadType: "Použi obrázok JPEG, PNG, WebP, GIF alebo AVIF.",
+    profileBadSize: "Avatar môže mať najviac 10 MB.",
+    profileAvatarSaved: "Avatar aktualizovaný.",
+    profileAvatarRemoved: "Avatar odstránený.",
+    profileAvatarFail: "Avatar sa nepodarilo upraviť: {err}"
   },
   ru: {
     title: "TON Portfolio — кошелёк и портфель",
@@ -970,7 +1059,25 @@ const I18N = {
     gaslessSent: "Gasless USDt отправлен. Баланс обновится через несколько десятков секунд.",
     gaslessCancel: "Gasless-перевод отменён в кошельке.",
     gaslessFail: "Gasless-перевод не состоялся: {err}",
-    gaslessFeeUnpaid: "Перевод получателю отправлен, но комиссия сервиса не подтверждена: {err}"
+    gaslessFeeUnpaid: "Перевод получателю отправлен, но комиссия сервиса не подтверждена: {err}",
+    profileTitle: "Профиль",
+    profileIdle: "Подключите кошелёк, чтобы загрузить профиль.",
+    profileLoading: "Загружаю профиль…",
+    profileNeedProof: "Подключите кошелёк снова, чтобы войти в профиль.",
+    profileUnavailable: "Сервис профиля недоступен. Балансы и переводы продолжают работать.",
+    profileSaved: "Профиль сохранён.",
+    profileSaveFail: "Не удалось сохранить профиль: {err}",
+    profileName: "Отображаемое имя",
+    profileNamePh: "Ваше имя",
+    profileUpload: "Загрузить аватар",
+    profileRemove: "Удалить аватар",
+    profileSave: "Сохранить профиль",
+    profileHint: "Профиль привязан к этому кошельку. Страница не хранит API-ключи. Если сервис профиля недоступен, балансы и переводы продолжают работать.",
+    profileBadType: "Используйте изображение JPEG, PNG, WebP, GIF или AVIF.",
+    profileBadSize: "Аватар должен быть не больше 10 МБ.",
+    profileAvatarSaved: "Аватар обновлён.",
+    profileAvatarRemoved: "Аватар удалён.",
+    profileAvatarFail: "Не удалось обновить аватар: {err}"
   }
 };
 
@@ -1088,6 +1195,7 @@ function setLang(lang, fromUser) {
     } catch (_) {}
   }
   applyStaticLang();
+  if (typeof syncProfileLanguage === "function") syncProfileLanguage();
   if (typeof render === "function") {
     if (typeof tonConnectUI !== "undefined" && tonConnectUI.wallet) {
       const addr = renderedAddr;
@@ -1123,6 +1231,20 @@ const tonConnectUI = new TON_CONNECT_UI.TonConnectUI({
   actionsConfiguration: { returnStrategy: 'back' }
 });
 
+async function prepareTonProof() {
+  if (!window.TonProfile) return;
+  try {
+    tonConnectUI.setConnectRequestParameters({ state: 'loading' });
+    const r = await fetch(window.TonProfile.apiRoot() + '/app/payload', { headers: { Accept: 'application/json' } });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok || !data.payload) throw new Error(data.error || ('API ' + r.status));
+    tonConnectUI.setConnectRequestParameters({ state: 'ready', value: { tonProof: data.payload } });
+  } catch (_) {
+    tonConnectUI.setConnectRequestParameters(null);
+  }
+}
+prepareTonProof();
+
 const CHAINS = { '-239': 'mainnet', '-3': 'testnet' };
 const isTestnet = (w) => chainOf(w) === '-3';
 const apiBase = (w) => isTestnet(w) ? 'https://testnet.tonapi.io/v2' : 'https://tonapi.io/v2';
@@ -1140,8 +1262,10 @@ $('currencySelect').value = CURRENCY;
 $('currencySelect').addEventListener('change', (e) => {
   CURRENCY = e.target.value;
   try { localStorage.setItem('tc_currency', CURRENCY); } catch (_) {}
+  if ($('profileCurrency')) $('profileCurrency').value = CURRENCY;
   const src = portfolioSource();
   if (src) loadPortfolio(src);
+  if (typeof syncProfileCurrency === 'function') syncProfileCurrency();
 });
 
 // z prices objektu vytiahne hodnotu bez ohľadu na veľkosť písmen kľúča
@@ -1351,7 +1475,9 @@ function render(wallet) {
     rail.dataset.state = 'waiting';
     $('railText').textContent = t('railWaiting');
     $('lede').hidden = false;
-    ['panel', 'actions', 'total', 'assets', 'sendPanel', 'txs'].forEach(id => $(id).hidden = true);
+    ['panel', 'profilePanel', 'actions', 'total', 'assets', 'sendPanel', 'txs'].forEach(id => $(id).hidden = true);
+    if (window.TonProfile) window.TonProfile.clearSession();
+    if (typeof resetProfileUi === 'function') resetProfileUi();
     $('swapPanel').hidden = false;
     $('gaslessPanel').hidden = false;
     if (typeof resetGaslessUi === 'function') resetGaslessUi();
@@ -1374,6 +1500,7 @@ function render(wallet) {
   $('v-chain').textContent = CHAINS[chainOf(src)] || chainOf(src);
   $('v-platform').textContent = connected ? ((wallet.device && wallet.device.platform) || '—') : '—';
   $('panel').hidden = false;
+  $('profilePanel').hidden = false;
   $('actions').hidden = false;
   $('btn-forget').hidden = false;
   $('btn-out').hidden = !connected;
@@ -1386,9 +1513,13 @@ function render(wallet) {
   if (renderedAddr === raw) return;
   renderedAddr = raw;
   loadPortfolio(src);
+  if (typeof loadProfile === 'function') loadProfile(wallet || src);
 }
 
-tonConnectUI.onStatusChange(render, (err) => say(t('connectFail', { err: errMsg(err) }), 'err'));
+tonConnectUI.onStatusChange((wallet) => {
+  render(wallet);
+  if (!wallet) prepareTonProof();
+}, (err) => say(t('connectFail', { err: errMsg(err) }), 'err'));
 tonConnectUI.connectionRestored.then(() => render(tonConnectUI.wallet));
 
 $('btn-refresh').addEventListener('click', () => {
@@ -1907,6 +2038,209 @@ $('shareLink').addEventListener('click', e => {
   else window.open('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(text), '_blank', 'noopener');
 });
 if (window.Telegram && window.Telegram.WebApp) { try { window.Telegram.WebApp.ready(); window.Telegram.WebApp.expand(); } catch (e) {} }
+
+/* ---------- profile (wallet session, avatar) ---------- */
+
+let profileBusy = false;
+
+function resetProfileUi() {
+  if ($('profileStatus')) $('profileStatus').textContent = t('profileIdle');
+  if ($('profileName')) $('profileName').value = '';
+  if ($('profileAvatar')) { $('profileAvatar').hidden = true; $('profileAvatar').removeAttribute('src'); }
+  if ($('profileFallback')) $('profileFallback').hidden = false;
+}
+
+function applyProfile(profile) {
+  if (!profile) return;
+  if ($('profileName')) $('profileName').value = profile.displayName || '';
+  if (profile.currency && CURRENCIES.includes(profile.currency) && profile.currency !== CURRENCY) {
+    CURRENCY = profile.currency;
+    try { localStorage.setItem('tc_currency', CURRENCY); } catch (_) {}
+    $('currencySelect').value = CURRENCY;
+    const src = portfolioSource();
+    if (src) loadPortfolio(src);
+  }
+  if ($('profileCurrency')) $('profileCurrency').value = CURRENCY;
+  if (profile.language && (profile.language === 'en' || profile.language === 'sk' || profile.language === 'ru') && profile.language !== LANG) {
+    setLang(profile.language, false);
+  }
+  const img = $('profileAvatar');
+  const fallback = $('profileFallback');
+  if (profile.avatarUrl && img) {
+    img.src = profile.avatarUrl;
+    img.hidden = false;
+    if (fallback) fallback.hidden = true;
+  } else {
+    if (img) { img.hidden = true; img.removeAttribute('src'); }
+    if (fallback) fallback.hidden = false;
+  }
+  if ($('profileStatus')) $('profileStatus').textContent = profile.displayName || t('profileTitle');
+}
+
+async function profileFetch(path, opts) {
+  const session = window.TonProfile && window.TonProfile.readSession();
+  const headers = Object.assign({ Accept: 'application/json' }, (opts && opts.headers) || {});
+  if (session && session.token) headers.Authorization = 'Bearer ' + session.token;
+  const r = await fetch(window.TonProfile.apiRoot() + path, Object.assign({}, opts, { headers }));
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || ('API ' + r.status));
+  return data;
+}
+
+async function openProfileSession(wallet) {
+  const item = wallet && wallet.connectItems && wallet.connectItems.tonProof;
+  if (!item || !item.proof || !wallet.account) return null;
+  const body = {
+    address: wallet.account.address,
+    network: String(wallet.account.chain),
+    proof: Object.assign({}, item.proof, { state_init: wallet.account.walletStateInit })
+  };
+  if (wallet.account.publicKey) body.public_key = wallet.account.publicKey;
+  const data = await profileFetch('/app/session', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  window.TonProfile.writeSession({
+    token: data.token,
+    expiresAt: data.expiresAt,
+    wallet: wallet.account.address
+  });
+  return data.profile;
+}
+
+async function loadProfile(wallet) {
+  if (!$('profilePanel') || !window.TonProfile) return;
+  $('profilePanel').hidden = false;
+  $('profileStatus').textContent = t('profileLoading');
+  try {
+    let profile = null;
+    const session = window.TonProfile.readSession();
+    const addr = wallet && wallet.account && wallet.account.address;
+    if (session && addr && session.wallet === addr) {
+      try {
+        const data = await profileFetch('/app/profile');
+        profile = data.profile;
+      } catch (_) {
+        window.TonProfile.clearSession();
+      }
+    }
+    if (!profile && wallet && wallet.account) {
+      profile = await openProfileSession(wallet);
+    }
+    if (!profile) {
+      $('profileStatus').textContent = t('profileNeedProof');
+      return;
+    }
+    applyProfile(profile);
+  } catch (_) {
+    $('profileStatus').textContent = t('profileUnavailable');
+  }
+}
+
+async function syncProfileCurrency() {
+  const session = window.TonProfile && window.TonProfile.readSession();
+  if (!session) return;
+  try {
+    await profileFetch('/app/profile', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currency: CURRENCY })
+    });
+  } catch (_) {}
+}
+
+async function syncProfileLanguage() {
+  const session = window.TonProfile && window.TonProfile.readSession();
+  if (!session) return;
+  try {
+    const data = await profileFetch('/app/profile', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ language: LANG })
+    });
+    if (data.profile) applyProfile(data.profile);
+  } catch (_) {}
+}
+
+if ($('btn-profile-save')) {
+  $('btn-profile-save').addEventListener('click', async () => {
+    if (profileBusy) return;
+    const session = window.TonProfile && window.TonProfile.readSession();
+    if (!session) { $('profileStatus').textContent = t('profileNeedProof'); return; }
+    profileBusy = true;
+    $('btn-profile-save').disabled = true;
+    try {
+      const currency = ($('profileCurrency') && $('profileCurrency').value) || CURRENCY;
+      const data = await profileFetch('/app/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          displayName: $('profileName').value,
+          currency,
+          language: LANG
+        })
+      });
+      if (currency !== CURRENCY) {
+        CURRENCY = currency;
+        try { localStorage.setItem('tc_currency', CURRENCY); } catch (_) {}
+        $('currencySelect').value = CURRENCY;
+      }
+      applyProfile(data.profile);
+      say(t('profileSaved'), 'ok');
+    } catch (e) {
+      say(t('profileSaveFail', { err: errMsg(e) }), 'err');
+      if (/unavailable|failed|API 5|network/i.test(errMsg(e))) {
+        $('profileStatus').textContent = t('profileUnavailable');
+      }
+    } finally {
+      profileBusy = false;
+      $('btn-profile-save').disabled = false;
+    }
+  });
+}
+
+if ($('btn-avatar')) {
+  $('btn-avatar').addEventListener('click', () => $('profileFile').click());
+}
+if ($('profileFile')) {
+  $('profileFile').addEventListener('change', async () => {
+    const file = $('profileFile').files && $('profileFile').files[0];
+    $('profileFile').value = '';
+    const problem = window.TonProfile.avatarOk(file);
+    if (problem === 'type') { say(t('profileBadType'), 'err'); return; }
+    if (problem === 'size' || problem === 'missing') { say(problem === 'size' ? t('profileBadSize') : t('profileBadType'), 'err'); return; }
+    const session = window.TonProfile.readSession();
+    if (!session) { $('profileStatus').textContent = t('profileNeedProof'); return; }
+    try {
+      const data = await profileFetch('/app/avatar', {
+        method: 'POST',
+        headers: { 'Content-Type': file.type },
+        body: file
+      });
+      applyProfile(data.profile);
+      say(t('profileAvatarSaved'), 'ok');
+    } catch (e) {
+      say(t('profileAvatarFail', { err: errMsg(e) }), 'err');
+    }
+  });
+}
+if ($('btn-avatar-remove')) {
+  $('btn-avatar-remove').addEventListener('click', async () => {
+    const session = window.TonProfile && window.TonProfile.readSession();
+    if (!session) { $('profileStatus').textContent = t('profileNeedProof'); return; }
+    try {
+      const data = await profileFetch('/app/avatar', { method: 'DELETE' });
+      applyProfile(data.profile);
+      say(t('profileAvatarRemoved'), 'ok');
+    } catch (e) {
+      say(t('profileAvatarFail', { err: errMsg(e) }), 'err');
+    }
+  });
+}
+if ($('profileCurrency')) {
+  $('profileCurrency').value = CURRENCY;
+}
 </script>
 </body>
 </html>

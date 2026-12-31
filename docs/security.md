@@ -16,7 +16,9 @@ Connecting uses the TON Connect button. Sending and swapping call TON Connect `s
 
 Disconnect (**Odpojiť**) clears the connected view on the page. It does not broadcast a transaction.
 
-The page writes one value into browser local storage: the selected currency, under the key `tc_currency`. It does not write the address, a seed phrase, or a key there. Restoring a previous connection is done by the TON Connect library when the page loads (`connectionRestored`). The page does not document or copy that library’s own storage.
+The page writes the selected currency into browser local storage under the key `tc_currency`, and the language under `tc_lang`. A profile session token, when sign-in succeeds, is kept in session storage under `tc_profile_session`. It does not write a seed phrase or a private key. Restoring a previous connection is done by the TON Connect library when the page loads (`connectionRestored`). The page does not document or copy that library’s own storage.
+
+The Users API key and Images API key stay on the profile Worker. The browser never receives them.
 
 ## Where the address is sent
 
@@ -27,6 +29,9 @@ The introduction on the site says data comes from public tonapi.io and that the 
 | Portfolio and TON price | `https://tonapi.io/v2` or, on testnet, `https://testnet.tonapi.io/v2` | Yes. The address is part of the account, jetton, and events URLs. |
 | Swap quote | `GET https://preauth-terminal.onrender.com/api/swap/quote` | No. The query sends the two tokens and the amount. |
 | Swap build | `POST https://preauth-terminal.onrender.com/api/swap/build` | Yes. The JSON body includes `userAddress`. |
+| Profile sign-in | `POST https://api.tonportfolio.app/app/session` | Yes. The body includes the wallet address and `ton_proof`. |
+| Profile read and update | `GET` / `PATCH https://api.tonportfolio.app/app/profile` | The session token identifies the wallet. |
+| Avatar upload | `POST https://api.tonportfolio.app/app/avatar` | The session token identifies the wallet. The image bytes are sent to the Worker. |
 | Address link | `https://tonviewer.com/{address}` | Only if you open the address link. It opens in a new tab. |
 | Copy address | Browser clipboard | Only if you press **Kopírovať adresu**. |
 

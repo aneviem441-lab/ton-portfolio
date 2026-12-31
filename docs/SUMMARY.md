@@ -2,6 +2,7 @@
 
 * [Introduction](README.md)
 * [Connect a wallet](getting-started.md)
+* [Profile and avatar](profile.md)
 * [View balances](balances.md)
 * [Send TON](send-ton.md)
 * [Gasless USDt](gasless-usdt.md)

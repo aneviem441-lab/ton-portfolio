@@ -29,6 +29,7 @@ After a wallet is connected, the page can:
 - List up to eight recent account events.
 - Prepare a TON payment for you to confirm in the wallet. The payment has no comment or memo.
 - Prepare a swap between TON, USDT, NOT, DOGS, and STON for you to confirm in the wallet. The page submits that swap only when the quoted service fee is 1% and the referral address matches the one in the page.
+- Keep a wallet profile with a display name, preferred currency, language, and avatar. See [Profile and avatar](profile.md).
 
 The opening paragraph on the site says the page loads the TON balance, all jettons, and their current value in euros from public tonapi.io. The currency control can switch the figures to USD, CZK, or RUB, and jettons with a zero amount are left off the list. How those numbers are loaded is on [View balances](balances.md).
 
@@ -55,6 +56,11 @@ Open the page over HTTP or HTTPS. The note on the page says opening the file thr
       <td><strong>Connect a wallet</strong></td>
       <td>Connect with TON Connect and read the connection details.</td>
       <td><a href="getting-started.md">Connect a wallet</a></td>
+    </tr>
+    <tr>
+      <td><strong>Profile and avatar</strong></td>
+      <td>Wallet profile, display name, currency, language, and avatar.</td>
+      <td><a href="profile.md">Profile and avatar</a></td>
     </tr>
     <tr>
       <td><strong>View balances</strong></td>

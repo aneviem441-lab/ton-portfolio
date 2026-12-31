@@ -84,6 +84,10 @@ History is a separate request. **História sa nepodarila načítať:** refers to
 
 **Kopírovať adresu** writes the connected address with the browser clipboard API and, on success, shows **Adresa skopírovaná.** The click handler does not show a message when the browser blocks clipboard access. The address is also the link in the connection panel.
 
+## The profile panel says the service is unavailable
+
+**Profile service is unavailable. Balances and transfers still work.** means `https://api.tonportfolio.app/app/*` did not answer. You can still refresh the balance, send TON, and swap. Connect the wallet again after the Worker is reachable.
+
 ## A site asked me for my seed phrase
 
 This page does not. Connecting, sending, and swapping are confirmed in the wallet through TON Connect. See [Security and privacy](security.md).
