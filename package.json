@@ -5,7 +5,7 @@
   "scripts": {
     "test": "node --test tests/*.test.js && node --experimental-strip-types --test tests/worker.test.mjs",
     "typecheck": "tsc -p relayer/tsconfig.json --noEmit && tsc -p worker/tsconfig.json --noEmit",
-    "build": "npm run typecheck && npm test && node --check js/gasless.js && node --check js/profile.js"
+    "build": "npm run typecheck && npm test && node --check js/gasless.js && node --check js/profile.js && node --check js/convert.js"
   },
   "engines": {
     "node": ">=18"

@@ -27,6 +27,22 @@
 <meta name="twitter:image:alt" content="TON Portfolio — connect a wallet and see your TON balance in EUR, USD, CZK, or RUB">
 <link rel="icon" type="image/png" href="icon-180.png">
 <link rel="apple-touch-icon" href="icon-180.png">
+<script>
+(function () {
+  try {
+    var params = new URLSearchParams(location.search);
+    var id = params.get('click_id');
+    if (id) localStorage.setItem('ime_click_id', id);
+    else {
+      id = localStorage.getItem('ime_click_id');
+      if (id) {
+        params.set('click_id', id);
+        history.replaceState(null, '', location.pathname + '?' + params.toString() + location.hash);
+      }
+    }
+  } catch (e) {}
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -51,6 +67,7 @@
     color: var(--text);
     font-family: "IBM Plex Mono", ui-monospace, monospace;
     -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
   }
 
   body {
@@ -58,10 +75,12 @@
     min-height: 100vh;
     display: flex;
     justify-content: center;
-    padding: 4rem 1.25rem 5rem;
+    padding: 1.25rem 1.25rem 6.5rem;
   }
 
   main { width: 100%; max-width: 42rem; min-width: 0; }
+  html.ad-traffic .lede { display: none; }
+  html.ad-traffic h1 { font-size: clamp(1.45rem, 5.5vw, 2.1rem); margin-bottom: .7rem; }
   .total-value { overflow-wrap: anywhere; }
   .tx-amt, .tx-label { overflow-wrap: anywhere; }
 
@@ -240,12 +259,117 @@
   .send-form .hint { font-size: .72rem; color: var(--muted); line-height: 1.5; margin: 0; }
   .send-form button { align-self: flex-start; }
 
-  .swap-row { display: flex; gap: .6rem; }
+  .swap-row { display: flex; gap: .6rem; min-width: 0; }
   .tonp-buy { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; margin: 1rem 0; padding: .8rem 1rem; border: 1px solid rgba(56,189,248,.45); border-radius: 12px; }
   .tonp-buy span { display: block; font-size: .85rem; opacity: .85; }
   .tonp-buy-actions { display: flex; align-items: center; gap: .8rem; }
   .tonp-buy-actions a { font-size: .85rem; }
-  .swap-row > div { flex: 1; }
+  .swap-row > div { flex: 1; min-width: 0; }
+
+  .ad-hero {
+    margin: 0 0 1.35rem;
+    padding: 1.15rem 1.15rem 1.2rem;
+    border: 1px solid rgba(0,152,234,.45);
+    border-radius: var(--radius);
+    background:
+      linear-gradient(160deg, rgba(0,152,234,.2), transparent 62%),
+      var(--surface);
+  }
+  .ad-hero[hidden] { display: none; }
+  .ad-hero h2 {
+    font-family: "Space Grotesk", system-ui, sans-serif;
+    font-weight: 700;
+    font-size: clamp(1.55rem, 6.4vw, 2.15rem);
+    line-height: 1.12;
+    letter-spacing: -.03em;
+    margin: 0 0 1rem;
+  }
+  .ad-cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 3.15rem;
+    font-family: "Space Grotesk", system-ui, sans-serif;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    color: #041018;
+    background: var(--blue);
+    border: 1px solid var(--blue);
+    border-radius: 12px;
+    padding: .85rem 1rem;
+    cursor: pointer;
+  }
+  .ad-cta:hover { background: #33adf0; border-color: #33adf0; }
+  .ad-cta:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+  .ad-trust {
+    margin: .85rem 0 0;
+    font-size: .72rem;
+    line-height: 1.5;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .pair-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .45rem;
+    margin: .15rem 0 .2rem;
+  }
+  .pair-chip {
+    font-family: inherit;
+    font-size: .74rem;
+    color: var(--text);
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: .42rem .7rem;
+    cursor: pointer;
+    line-height: 1.2;
+  }
+  .pair-chip:hover, .pair-chip[aria-pressed="true"] {
+    border-color: var(--blue);
+    color: var(--blue);
+  }
+  .pair-chip:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+  .top-swap {
+    font-family: inherit;
+    font-size: .78rem;
+    font-weight: 500;
+    color: #041018;
+    background: var(--blue);
+    border: 1px solid var(--blue);
+    border-radius: 9px;
+    padding: .42rem .8rem;
+    cursor: pointer;
+  }
+  .top-swap:hover { background: #33adf0; border-color: #33adf0; }
+  .top-swap:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+
+  .sticky-swap {
+    display: none;
+    position: fixed;
+    left: 1rem;
+    right: 1rem;
+    bottom: calc(.85rem + env(safe-area-inset-bottom, 0px));
+    z-index: 20;
+    min-height: 3rem;
+    font-family: "Space Grotesk", system-ui, sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    color: #041018;
+    background: var(--blue);
+    border: 0;
+    border-radius: 12px;
+    box-shadow: 0 10px 28px rgba(0,0,0,.35);
+    cursor: pointer;
+  }
+  .sticky-swap:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+  .sticky-swap[hidden], .top-swap[hidden] { display: none !important; }
+  #btn-share-swap { margin-top: .15rem; }
+  #btn-share-swap[hidden] { display: none; }
   .send-form select {
     font-family: inherit; font-size: .85rem; color: var(--text);
     background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
@@ -317,6 +441,7 @@
     flex-wrap: wrap;
   }
   .topbar .eyebrow { margin: 0; }
+  .topbar-actions { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
   .langs {
     display: inline-flex;
     gap: .3rem;
@@ -434,6 +559,12 @@
       padding: .9rem 1rem;
     }
     .mira-promo-cta { width: 100%; }
+    .swap-row { flex-direction: column; }
+    .sticky-swap { display: flex; align-items: center; justify-content: center; }
+  }
+
+  @media (min-width: 30.01rem) {
+    body { padding-top: 2.5rem; padding-bottom: 5rem; }
   }
 </style>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -442,12 +573,22 @@
 <main>
   <header class="topbar">
     <p class="eyebrow">TON Connect v2</p>
-    <nav class="langs" id="langSwitch" aria-label="Language">
-      <button type="button" data-lang="sk" aria-pressed="false">SK</button>
-      <button type="button" data-lang="en" aria-pressed="true">EN</button>
-      <button type="button" data-lang="ru" aria-pressed="false">RU</button>
-    </nav>
+    <div class="topbar-actions">
+      <button class="top-swap" id="btn-top-swap" type="button" data-i18n="stickySwap">Swap</button>
+      <nav class="langs" id="langSwitch" aria-label="Language">
+        <button type="button" data-lang="sk" aria-pressed="false">SK</button>
+        <button type="button" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="ru" aria-pressed="false">RU</button>
+      </nav>
+    </div>
   </header>
+
+  <section class="ad-hero" id="adHero" hidden>
+    <h2 data-i18n="adHeadline">Swap TON tokens in seconds</h2>
+    <button class="ad-cta" id="btn-ad-swap" type="button" data-i18n="adCta">Connect wallet &amp; swap</button>
+    <p class="ad-trust" data-i18n="adTrust">Non-custodial • powered by STON.fi • you approve every transaction</p>
+  </section>
+
   <h1 data-i18n="h1">Your balance</h1>
   <div class="total" id="total" hidden>
     <p class="total-label" data-i18n="totalLabel">Portfolio value</p>
@@ -474,6 +615,38 @@
   </div>
 
   <div id="ton-connect"></div>
+
+  <section class="panel" id="swapPanel">
+    <h2 data-i18n="swapTitle">Swap tokens</h2>
+    <div class="send-form">
+      <div class="pair-chips" id="pairChips" role="group" aria-label="Popular pairs">
+        <button type="button" class="pair-chip" data-from="TON" data-to="USDT">TON→USDT</button>
+        <button type="button" class="pair-chip" data-from="USDT" data-to="TON">USDT→TON</button>
+        <button type="button" class="pair-chip" data-from="STON" data-to="TON">STON→TON</button>
+        <button type="button" class="pair-chip" data-from="NOT" data-to="TON">NOT→TON</button>
+      </div>
+      <div class="swap-row">
+        <div>
+          <label for="swapFrom" data-i18n="swapFrom">You pay</label>
+          <select id="swapFrom"></select>
+        </div>
+        <div>
+          <label for="swapTo" data-i18n="swapTo">You receive</label>
+          <select id="swapTo"></select>
+        </div>
+      </div>
+      <div>
+        <label for="swapAmount" data-i18n="amount">Amount</label>
+        <input type="text" id="swapAmount" inputmode="decimal" placeholder="0.0">
+      </div>
+      <p class="quote" id="swapQuote" data-i18n="quoteEmpty">Enter an amount to see a live quote from STON.fi.</p>
+      <button class="act" id="btn-swap" type="button" data-i18n="swapBtn">Swap</button>
+      <button class="act" id="btn-share-swap" type="button" hidden data-i18n="shareApp">Share TON Portfolio</button>
+      <p class="hint" data-i18n="swapHint">
+        The swap goes through the STON.fi smart contract directly from your wallet, and the tokens come back to it. It includes a 1% service fee (STON.fi referral) and a network fee of about 0.3 TON, most of which is refunded. You always confirm the transaction in your wallet.
+      </p>
+    </div>
+  </section>
 
   <section class="panel" id="assets" hidden>
     <h2 data-i18n="assets">Assets</h2>
@@ -541,7 +714,7 @@
   </aside>
 
   <details class="more" id="more">
-    <summary data-i18n="more">Send, gasless USDt and swap</summary>
+    <summary data-i18n="more">Send and gasless USDt</summary>
 
   <section class="panel" id="txs" hidden>
     <h2 data-i18n="txs">Recent transactions</h2>
@@ -596,32 +769,9 @@
     </div>
   </section>
 
-  <section class="panel" id="swapPanel">
-    <h2 data-i18n="swapTitle">Swap tokens</h2>
-    <div class="send-form">
-      <div class="swap-row">
-        <div>
-          <label for="swapFrom" data-i18n="swapFrom">You pay</label>
-          <select id="swapFrom"></select>
-        </div>
-        <div>
-          <label for="swapTo" data-i18n="swapTo">You receive</label>
-          <select id="swapTo"></select>
-        </div>
-      </div>
-      <div>
-        <label for="swapAmount" data-i18n="amount">Amount</label>
-        <input type="text" id="swapAmount" inputmode="decimal" placeholder="0.0">
-      </div>
-      <p class="quote" id="swapQuote" data-i18n="quoteEmpty">Enter an amount to see a live quote from STON.fi.</p>
-      <button class="act" id="btn-swap" type="button" data-i18n="swapBtn">Swap</button>
-      <p class="hint"><a id="shareLink" href="#" rel="noopener">Share TON Portfolio</a></p>
-      <p class="hint" data-i18n="swapHint">
-        The swap goes through the STON.fi smart contract directly from your wallet, and the tokens come back to it. It includes a 1% service fee (STON.fi referral) and a network fee of about 0.3 TON, most of which is refunded. You always confirm the transaction in your wallet.
-      </p>
-    </div>
-  </section>
   </details>
+
+  <button class="sticky-swap" id="btn-sticky-swap" type="button" data-i18n="stickySwap">Swap</button>
 
   <p class="log" id="log"></p>
 
@@ -645,6 +795,7 @@
 </script>
 <script src="js/gasless.js"></script>
 <script src="js/profile.js"></script>
+<script src="js/convert.js"></script>
 <script>
 /* ===========================================================
    NASTAVENIE
@@ -711,7 +862,13 @@ const I18N = {
     railConnected: "Connected",
     railSaved: "Saved address",
     showAll: "All tokens",
-    more: "Send, gasless USDt and swap",
+    more: "Send and gasless USDt",
+    stickySwap: "Swap",
+    adHeadline: "Swap TON tokens in seconds",
+    adCta: "Connect wallet & swap",
+    adTrust: "Non-custodial • powered by STON.fi • you approve every transaction",
+    popularPairs: "Popular pairs",
+    shareApp: "Share TON Portfolio",
     forget: "Forget address",
     totalLabel: "Portfolio value",
     assets: "Assets",
@@ -839,7 +996,13 @@ const I18N = {
     railConnected: "Pripojené",
     railSaved: "Uložená adresa",
     showAll: "Všetky tokeny",
-    more: "Poslať, gasless USDt a vymeniť",
+    more: "Poslať a gasless USDt",
+    stickySwap: "Výmena",
+    adHeadline: "Vymeň TON tokeny za pár sekúnd",
+    adCta: "Pripoj peňaženku a vymeň",
+    adTrust: "Nekustodiálne • cez STON.fi • každú transakciu potvrdzuješ ty",
+    popularPairs: "Obľúbené páry",
+    shareApp: "Zdieľať TON Portfolio",
     forget: "Zabudnúť adresu",
     totalLabel: "Hodnota portfólia",
     assets: "Aktíva",
@@ -967,7 +1130,13 @@ const I18N = {
     railConnected: "Подключено",
     railSaved: "Сохранённый адрес",
     showAll: "Все токены",
-    more: "Отправить, gasless USDt и обменять",
+    more: "Отправить и gasless USDt",
+    stickySwap: "Обмен",
+    adHeadline: "Обменяйте токены TON за секунды",
+    adCta: "Подключить кошелёк и обменять",
+    adTrust: "Без кастодиана • через STON.fi • каждую транзакцию подтверждаете вы",
+    popularPairs: "Популярные пары",
+    shareApp: "Поделиться TON Portfolio",
     forget: "Забыть адрес",
     totalLabel: "Стоимость портфеля",
     assets: "Активы",
@@ -1183,6 +1352,8 @@ function applyStaticLang() {
   });
   const nav = $("langSwitch");
   if (nav) nav.setAttribute("aria-label", t("langLabel"));
+  const chips = $("pairChips");
+  if (chips) chips.setAttribute("aria-label", t("popularPairs"));
   document.querySelectorAll("#langSwitch button[data-lang]").forEach((btn) => {
     btn.setAttribute("aria-pressed", btn.getAttribute("data-lang") === LANG ? "true" : "false");
   });
@@ -1462,6 +1633,7 @@ async function loadTransactions(wallet, seq) {
 
 let renderedAddr = null;
 let forgetting = false;
+let pendingAdSwap = false;
 
 function render(wallet) {
   const rail = $('rail');
@@ -1485,6 +1657,7 @@ function render(wallet) {
     if (typeof resetProfileUi === 'function') resetProfileUi();
     $('swapPanel').hidden = false;
     $('gaslessPanel').hidden = false;
+    if (typeof syncSwapShortcuts === 'function') syncSwapShortcuts();
     if (typeof resetGaslessUi === 'function') resetGaslessUi();
     $('btn-forget').hidden = true;
     $('btn-out').hidden = true;
@@ -1512,6 +1685,7 @@ function render(wallet) {
   $('sendPanel').hidden = false;
   $('swapPanel').hidden = testnet;
   $('gaslessPanel').hidden = testnet;
+  if (typeof syncSwapShortcuts === 'function') syncSwapShortcuts();
   if (!testnet && typeof loadGaslessState === 'function') loadGaslessState(src);
 
   // connectionRestored aj onStatusChange môžu prísť naraz — nenačítavaj dvakrát
@@ -1536,6 +1710,10 @@ function trackImeNewUser(wallet) {
 tonConnectUI.onStatusChange((wallet) => {
   render(wallet);
   if (wallet) trackImeNewUser(wallet);
+  if (wallet && pendingAdSwap) {
+    pendingAdSwap = false;
+    focusSwapPanel();
+  }
   if (!wallet) prepareTonProof();
 }, (err) => say(t('connectFail', { err: errMsg(err) }), 'err'));
 tonConnectUI.connectionRestored.then(() => {
@@ -1662,22 +1840,101 @@ let swapBusy = false;
   }
   $('swapFrom').value = 'TON';
   $('swapTo').value = 'USDT';
-  const changed = () => { clearTimeout(swapTimer); swapTimer = setTimeout(swapQuote, 350); };
+  const changed = () => {
+    syncPairChips();
+    clearTimeout(swapTimer);
+    swapTimer = setTimeout(swapQuote, 350);
+  };
   $('swapFrom').addEventListener('change', changed);
   $('swapTo').addEventListener('change', changed);
   $('swapAmount').addEventListener('input', changed);
 })();
 
+function syncSwapShortcuts() {
+  const hidden = !!($('swapPanel') && $('swapPanel').hidden);
+  if ($('btn-top-swap')) $('btn-top-swap').hidden = hidden;
+  if ($('btn-sticky-swap')) $('btn-sticky-swap').hidden = hidden;
+}
+
+function syncPairChips() {
+  const from = $('swapFrom') && $('swapFrom').value;
+  const to = $('swapTo') && $('swapTo').value;
+  document.querySelectorAll('#pairChips .pair-chip').forEach((btn) => {
+    const on = btn.getAttribute('data-from') === from && btn.getAttribute('data-to') === to;
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+function applySwapPair(from, to, amount) {
+  if (from) $('swapFrom').value = from;
+  if (to) $('swapTo').value = to;
+  if (amount != null) $('swapAmount').value = String(amount);
+  syncPairChips();
+  swapQuote();
+}
+
+function focusSwapPanel() {
+  if (!$('swapPanel') || $('swapPanel').hidden) return;
+  $('swapPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function jumpToSwap() {
+  focusSwapPanel();
+}
+
+function startAdSwap() {
+  const preset = (window.TonConvert && window.TonConvert.AD_SWAP) || { from: 'TON', to: 'USDT', amount: '10' };
+  pendingAdSwap = true;
+  applySwapPair(preset.from, preset.to, preset.amount);
+  focusSwapPanel();
+  if (typeof tonConnectUI !== 'undefined' && !tonConnectUI.wallet) {
+    tonConnectUI.openModal();
+  } else {
+    pendingAdSwap = false;
+  }
+}
+
+function showAdHero() {
+  const convert = window.TonConvert;
+  if (!convert || !$('adHero')) return;
+  if (!convert.isAdTraffic(location.search)) return;
+  document.documentElement.classList.add('ad-traffic');
+  $('adHero').hidden = false;
+}
+
+function shareTonPortfolio() {
+  const url = (window.TonConvert && window.TonConvert.telegramShareUrl)
+    ? window.TonConvert.telegramShareUrl()
+    : 'https://t.me/share/url?url=' + encodeURIComponent('https://tonportfolio.app');
+  window.open(url, '_blank', 'noopener');
+}
+
+showAdHero();
+syncSwapShortcuts();
+syncPairChips();
+if ($('btn-ad-swap')) $('btn-ad-swap').addEventListener('click', startAdSwap);
+if ($('btn-top-swap')) $('btn-top-swap').addEventListener('click', jumpToSwap);
+if ($('btn-sticky-swap')) $('btn-sticky-swap').addEventListener('click', jumpToSwap);
+if ($('pairChips')) {
+  $('pairChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('.pair-chip');
+    if (!btn) return;
+    applySwapPair(btn.getAttribute('data-from'), btn.getAttribute('data-to'));
+    focusSwapPanel();
+  });
+}
+if ($('btn-share-swap')) $('btn-share-swap').addEventListener('click', shareTonPortfolio);
+
 // "Buy TONP": open the swap section with GRAM -> TONP and 0.05 GRAM,
 // which stays under the 5% price-impact limit while the TONP pool is small.
 function selectTonpBuy() {
-  $('more').open = true;
   $('swapFrom').value = 'TON';
   $('swapTo').value = 'TONP';
   const amt = Number(String($('swapAmount').value).replace(',', '.'));
   if (!(amt > 0) || amt > 0.05) $('swapAmount').value = '0.05';
+  syncPairChips();
   swapQuote();
-  $('swapPanel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  focusSwapPanel();
 }
 $('btn-buy-tonp').addEventListener('click', selectTonpBuy);
 if (new URLSearchParams(location.search).get('buy') === 'TONP') selectTonpBuy();
@@ -1743,6 +2000,7 @@ $('btn-swap').addEventListener('click', async () => {
     await tonConnectUI.sendTransaction({ validUntil: data.validUntil, network: '-239', messages: data.messages });
     say(t('swapSent'), 'ok');
     $('swapAmount').value = '';
+    if ($('btn-share-swap')) $('btn-share-swap').hidden = false;
     setTimeout(() => { if (tonConnectUI.wallet) loadPortfolio(tonConnectUI.wallet); }, 15000);
   } catch (e) {
     const m = (e && e.message) ? e.message : String(e);
@@ -2052,12 +2310,6 @@ $('btn-gasless').addEventListener('click', async () => {
   }
 });
 
-$('shareLink').addEventListener('click', e => {
-  e.preventDefault();
-  const url = 'https://tonportfolio.app/', text = 'TON Portfolio – balances, send and swap on TON';
-  if (navigator.share) navigator.share({ title: 'TON Portfolio', text, url }).catch(() => {});
-  else window.open('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(text), '_blank', 'noopener');
-});
 if (window.Telegram && window.Telegram.WebApp) { try { window.Telegram.WebApp.ready(); window.Telegram.WebApp.expand(); } catch (e) {} }
 
 /* ---------- profile (wallet session, avatar) ---------- */

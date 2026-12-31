@@ -4,9 +4,13 @@ description: "Quote a STON.fi swap from the TON portfolio tracker, or use the TO
 
 # Swap tokens
 
-The **Vymeniť tokeny** (swap tokens) form is shown only while a wallet is connected. The page asks a swap service for a quote, then asks your wallet to confirm a single transaction. The hint on the form says the swap goes through a STON.fi smart contract directly from your wallet and that the tokens come back to that wallet.
+The **Swap tokens** form sits near the top of the page, including before a wallet is connected. A **Swap** control in the header, and a sticky **Swap** button on small screens, scrolls to that form in one tap. The page asks a swap service for a quote, then asks your wallet to confirm a single transaction. The hint on the form says the swap goes through a STON.fi smart contract directly from your wallet and that the tokens come back to that wallet.
 
-The form lists five tokens, fixed in the page: TON, USDT, NOT, DOGS, and STON. When the page loads, **Dávam** (I give) is TON and **Dostanem** (I receive) is USDT.
+The form lists TON, USDT, NOT, DOGS, STON, and TONP. When the page loads, **You pay** is TON and **You receive** is USDT. One-tap chips fill the popular pairs TON→USDT, USDT→TON, STON→TON, and NOT→TON.
+
+When the landing URL has `click_id`, `utm_source=ime`, or `ref=ad`, the page shows a focused hero: **Swap TON tokens in seconds**, a **Connect wallet & swap** button, and the line **Non-custodial • powered by STON.fi • you approve every transaction**. That button opens TON Connect if needed, then fills TON→USDT with amount 10 and scrolls to the swap form. `click_id` is kept in the URL and in local storage under `ime_click_id`.
+
+After a successful swap, the page shows **Share TON Portfolio**, which opens a Telegram share link to `https://tonportfolio.app`.
 
 {% hint style="warning" %}
 Swap is sent only when the wallet chain is `-239` (mainnet). On any other chain, including testnet (`-3`), the page shows **Výmena funguje len na TON mainnete.** (swap works only on TON mainnet) and does not call the swap service.
@@ -66,7 +70,7 @@ When the checks pass, the quote line is updated from the build response and the 
 
 ## After you answer in the wallet
 
-If the wallet accepts it, the page shows **Výmena odoslaná. Tokeny prídu zvyčajne do minúty.** (swap sent; tokens usually arrive within a minute). That sentence is the message on the page, not a deadline the page enforces. The amount field is cleared. If the wallet is still connected, the page reloads the portfolio and recent events after 15 seconds.
+If the wallet accepts it, the page shows **Swap sent. Tokens usually arrive within a minute.** That sentence is the message on the page, not a deadline the page enforces. The amount field is cleared, and **Share TON Portfolio** appears. If the wallet is still connected, the page reloads the portfolio and recent events after 15 seconds.
 
 If the error text from the wallet contains “reject”, “cancel”, or “declin”, the page shows **Výmena bola zrušená v peňaženke.** (the swap was cancelled in the wallet). Any other failure shows **Výmena sa neuskutočnila:** (the swap did not go through) and the error text.
 
