@@ -39,7 +39,7 @@ When the wallet connects, the status line changes to **Pripojené** (connected).
 | Sieť (network) | `mainnet` when the wallet chain is `-239`, `testnet` when it is `-3`, otherwise the chain value as reported. |
 | Platforma (platform) | The platform string reported by the wallet. |
 
-The send form (**Odoslať TON**) and the swap form (**Vymeniť tokeny**) are shown at the same time. Balance loading starts immediately. See [View balances](balances.md).
+The send form (**Odoslať TON**) and the swap form (**Vymeniť tokeny**) are shown at the same time. Balance loading starts immediately. See [View balances](balances.md). After a successful `ton_proof`, the **Profile** panel can load. See [Profile and avatar](profile.md).
 {% endstep %}
 {% endstepper %}
 

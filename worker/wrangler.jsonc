@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "ton-portfolio-app",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-31",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "upload_source_maps": true,
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "routes": [
+    {
+      "pattern": "api.tonportfolio.app/app/*",
+      "zone_name": "tonportfolio.app"
+    }
+  ],
+  "vars": {
+    "USERS_API_ORIGIN": "https://users-api.timworks.workers.dev",
+    "IMAGES_API_ORIGIN": "https://images-api.timworks.workers.dev",
+    "IMAGES_PUBLIC_ORIGIN": "https://images.tonportfolio.app",
+    "PROOF_DOMAIN": "tonportfolio.app"
+  },
+  "secrets": {
+    "required": ["USERS_API_KEY", "IMAGES_API_KEY", "SESSION_SECRET"]
+  }
+}

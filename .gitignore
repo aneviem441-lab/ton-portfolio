@@ -12,6 +12,9 @@
 node_modules/
 relayer/dist/
 relayer/.env
+worker/.dev.vars
+worker/.wrangler/
+worker/dist/
 _site/
 .DS_Store
 Thumbs.db
