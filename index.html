@@ -321,6 +321,17 @@
   }
   .ad-cta:hover { background: #33adf0; border-color: #33adf0; }
   .ad-cta:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+  .ad-secondary {
+    display: flex; align-items: center; justify-content: center;
+    box-sizing: border-box; width: 100%; min-height: 2.85rem;
+    margin-top: .65rem; padding: .7rem 1rem;
+    border: 1px solid rgba(0,152,234,.55); border-radius: 12px;
+    color: var(--text); background: transparent;
+    font-family: "Space Grotesk", system-ui, sans-serif;
+    font-size: .95rem; font-weight: 600; text-decoration: none;
+  }
+  .ad-secondary:hover { background: rgba(0,152,234,.12); }
+  .ad-secondary:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
   .ad-trust {
     margin: .85rem 0 0;
     font-size: .72rem;
@@ -603,7 +614,8 @@
 
   <section class="ad-hero" id="adHero" hidden>
     <h2 data-i18n="adHeadline">Swap TON tokens in seconds</h2>
-    <button class="ad-cta" id="btn-ad-swap" type="button" data-i18n="adCta">Connect wallet &amp; swap</button>
+    <button class="ad-cta" id="btn-ad-swap" type="button" data-i18n="adCta">Swap TON in one tap</button>
+    <a class="ad-secondary" id="btn-ad-telegram" href="https://t.me/Jojo1809bot/app" target="_blank" rel="noopener" data-i18n="adTelegram">Swap in Telegram</a>
     <p class="ad-trust" data-i18n="adTrust">Non-custodial • powered by STON.fi • you approve every transaction</p>
   </section>
 
@@ -886,7 +898,8 @@ const I18N = {
     more: "Send and gasless USDt",
     stickySwap: "Swap",
     adHeadline: "Swap TON tokens in seconds",
-    adCta: "Connect wallet & swap",
+    adCta: "Swap TON in one tap",
+    adTelegram: "Swap in Telegram",
     adTrust: "Non-custodial • powered by STON.fi • you approve every transaction",
     popularPairs: "Popular pairs",
     shareApp: "Share TON Portfolio",
@@ -1021,7 +1034,8 @@ const I18N = {
     more: "Poslať a gasless USDt",
     stickySwap: "Výmena",
     adHeadline: "Vymeň TON tokeny za pár sekúnd",
-    adCta: "Pripoj peňaženku a vymeň",
+    adCta: "Vymeň TON jedným ťuknutím",
+    adTelegram: "Vymeň v Telegrame",
     adTrust: "Nekustodiálne • cez STON.fi • každú transakciu potvrdzuješ ty",
     popularPairs: "Obľúbené páry",
     shareApp: "Zdieľať TON Portfolio",
@@ -1156,7 +1170,8 @@ const I18N = {
     more: "Отправить и gasless USDt",
     stickySwap: "Обмен",
     adHeadline: "Обменяйте токены TON за секунды",
-    adCta: "Подключить кошелёк и обменять",
+    adCta: "Обменять TON одним нажатием",
+    adTelegram: "Обменять в Telegram",
     adTrust: "Без кастодиана • через STON.fi • каждую транзакцию подтверждаете вы",
     popularPairs: "Популярные пары",
     shareApp: "Поделиться TON Portfolio",
@@ -1291,11 +1306,18 @@ const WORDS = {
 
 function detectLang() {
   try {
-    const q = new URLSearchParams(location.search).get("lang");
+    const params = new URLSearchParams(location.search);
+    const q = params.get("lang");
     if (q) {
       const v = String(q).toLowerCase();
       if (v === "sk" || v === "en" || v === "ru") return v;
     }
+  } catch (_) {}
+  try {
+    const q = new URLSearchParams(location.search);
+    let stored = null;
+    try { stored = localStorage.getItem("ime_click_id"); } catch (_) {}
+    if (q.get("click_id") || stored || q.has("utm_source") || (q.get("ref") || "") === "ad") return "en";
   } catch (_) {}
   try {
     const saved = localStorage.getItem("tc_lang");
@@ -1745,6 +1767,26 @@ async function loadTransactions(wallet, seq) {
 let renderedAddr = null;
 let forgetting = false;
 let pendingAdSwap = false;
+try { pendingAdSwap = sessionStorage.getItem('pending_ad_swap') === '1'; } catch (_) {}
+function setPendingAdSwap(value) {
+  pendingAdSwap = value;
+  try {
+    if (value) sessionStorage.setItem('pending_ad_swap', '1');
+    else sessionStorage.removeItem('pending_ad_swap');
+  } catch (_) {}
+}
+function finishAdSwap() {
+  if (!pendingAdSwap) return;
+  setPendingAdSwap(false);
+  const preset = (window.TonConvert && window.TonConvert.AD_SWAP) || { from: 'TON', to: 'USDT', amount: '10' };
+  const amount = $('swapAmount').value.trim() || preset.amount;
+  applySwapPair(preset.from, preset.to, amount);
+  focusSwapPanel();
+  setTimeout(() => {
+    const panel = $('swapPanel');
+    if (panel && !panel.hidden) panel.scrollIntoView({ behavior: 'auto', block: 'start' });
+  }, 650);
+}
 
 function render(wallet) {
   const rail = $('rail');
@@ -1812,24 +1854,49 @@ function trackImeNewUser(wallet) {
     const addr = addressOf(wallet);
     if (!ADDR_RE.test(addr)) return;
     const key = 'ime_new_user_sent_' + addr;
+    let clickId = null;
+    try {
+      clickId = new URLSearchParams(location.search).get('click_id') || localStorage.getItem('ime_click_id');
+    } catch (_) {}
+    if (clickId) {
+      const clickKey = 'ime_new_user_click_' + clickId;
+      if (localStorage.getItem(clickKey)) return;
+      imeads('new_user');
+      localStorage.setItem(clickKey, '1');
+      localStorage.setItem(key, '1');
+      return;
+    }
     if (localStorage.getItem(key)) return;
     imeads('new_user');
     localStorage.setItem(key, '1');
   } catch (_) {}
 }
 
+function imeEvent(name) {
+  try { imeads(name); } catch (_) {}
+}
+
+function trackImeSwapSent(wallet) {
+  trackImeNewUser(wallet);
+  imeEvent('lead');
+}
+
 tonConnectUI.onStatusChange((wallet) => {
   render(wallet);
-  if (wallet) trackImeNewUser(wallet);
-  if (wallet && pendingAdSwap) {
-    pendingAdSwap = false;
-    focusSwapPanel();
+  if (wallet) {
+    trackImeNewUser(wallet);
+    imeEvent('signup');
+    finishAdSwap();
   }
   if (!wallet) prepareTonProof();
 }, (err) => say(t('connectFail', { err: errMsg(err) }), 'err'));
 tonConnectUI.connectionRestored.then(() => {
   render(tonConnectUI.wallet);
-  if (tonConnectUI.wallet) trackImeNewUser(tonConnectUI.wallet);
+  if (tonConnectUI.wallet) {
+    trackImeNewUser(tonConnectUI.wallet);
+    imeEvent('signup');
+    finishAdSwap();
+  }
 });
 
 $('btn-refresh').addEventListener('click', () => {
@@ -1965,11 +2032,12 @@ let swapBusy = false;
 // (it covered the amount field on 390x844 and the pair chips on 375x667), so taps
 // meant for the form hit the shortcut instead. Hide it while the form is on screen.
 let swapPanelOnScreen = false;
+let adHeroOnScreen = false;
 
 function syncSwapShortcuts() {
   const hidden = !!($('swapPanel') && $('swapPanel').hidden);
   if ($('btn-top-swap')) $('btn-top-swap').hidden = hidden;
-  if ($('btn-sticky-swap')) $('btn-sticky-swap').hidden = hidden || swapPanelOnScreen;
+  if ($('btn-sticky-swap')) $('btn-sticky-swap').hidden = hidden || swapPanelOnScreen || adHeroOnScreen;
 }
 
 function watchSwapPanelVisibility() {
@@ -1980,6 +2048,13 @@ function watchSwapPanelVisibility() {
     syncSwapShortcuts();
   }, { threshold: 0 });
   io.observe(panel);
+  if ($('adHero')) {
+    const heroObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) adHeroOnScreen = entry.isIntersecting;
+      syncSwapShortcuts();
+    }, { threshold: 0 });
+    heroObserver.observe($('adHero'));
+  }
 }
 
 function syncPairChips() {
@@ -2035,21 +2110,23 @@ function jumpToSwap() {
 
 function startAdSwap() {
   const preset = (window.TonConvert && window.TonConvert.AD_SWAP) || { from: 'TON', to: 'USDT', amount: '10' };
-  pendingAdSwap = true;
   applySwapPair(preset.from, preset.to, preset.amount);
-  focusSwapPanel();
   if (typeof tonConnectUI !== 'undefined' && !tonConnectUI.wallet) {
+    setPendingAdSwap(true);
     tonConnectUI.openModal();
   } else {
-    pendingAdSwap = false;
+    setPendingAdSwap(false);
+    focusSwapPanel();
   }
 }
 
 function showAdHero() {
   const convert = window.TonConvert;
   if (!convert || !$('adHero')) return;
-  if (!convert.isAdTraffic(location.search)) return;
-  document.documentElement.classList.add('ad-traffic');
+  const ad = convert.isAdTraffic(location.search);
+  const mobile = window.matchMedia && window.matchMedia('(max-width: 768px), (pointer: coarse)').matches;
+  if (!ad && !mobile) return;
+  if (ad) document.documentElement.classList.add('ad-traffic');
   $('adHero').hidden = false;
 }
 
@@ -2150,6 +2227,7 @@ $('btn-swap').addEventListener('click', async () => {
     showQuote(data.quote);
     say(t('waitWallet'));
     await tonConnectUI.sendTransaction({ validUntil: data.validUntil, network: '-239', messages: data.messages });
+    trackImeSwapSent(wallet);
     say(t('swapSent'), 'ok');
     $('swapAmount').value = '';
     if ($('btn-share-swap')) $('btn-share-swap').hidden = false;

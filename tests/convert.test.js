@@ -85,7 +85,7 @@ describe('index.html conversion and tracking guards', () => {
   it('includes the ad hero, sticky swap, pair chips, and post-swap share button', () => {
     assert.match(INDEX, /id="adHero"/);
     assert.match(INDEX, /Swap TON tokens in seconds/);
-    assert.match(INDEX, /Connect wallet &amp; swap/);
+    assert.match(INDEX, /Swap TON in one tap/);
     assert.match(INDEX, /Non-custodial • powered by STON.fi • you approve every transaction/);
     assert.match(INDEX, /id="btn-sticky-swap"/);
     assert.match(INDEX, /id="pairChips"/);
