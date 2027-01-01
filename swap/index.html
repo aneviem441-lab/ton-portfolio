@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swap — TON Portfolio</title>
+<script>
+(function () {
+  var target = '/' + location.search + '#swap';
+  try {
+    var params = new URLSearchParams(location.search);
+    var id = params.get('click_id');
+    if (id) localStorage.setItem('ime_click_id', id);
+  } catch (e) {}
+  window.__swapTarget = target;
+  location.replace(target);
+})();
+</script>
+<noscript><meta http-equiv="refresh" content="0;url=/#swap"></noscript>
+<script>
+document.write('<meta http-equiv="refresh" content="0;url=' + window.__swapTarget.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '">');
+</script>
+<style>body{margin:0;background:#08131d;color:#e6f0f7;font-family:ui-monospace,monospace;padding:2rem}a{color:#0098ea}</style>
+</head>
+<body>
+<p>Opening swap… <a id="go" href="/#swap">Open TON Portfolio swap</a></p>
+<script>document.getElementById('go').href = window.__swapTarget;</script>
+</body>
+</html>

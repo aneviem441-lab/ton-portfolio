@@ -1893,6 +1893,31 @@ function focusSwapPanel() {
   $('swapPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+function openSwapFromHash() {
+  if (location.hash !== '#swap') return;
+  const panel = $('swapPanel');
+  if (!panel || panel.hidden) return;
+  for (let el = panel.parentElement; el; el = el.parentElement) {
+    if (el.tagName === 'DETAILS') el.open = true;
+  }
+  panel.scrollIntoView({ behavior: 'auto', block: 'start' });
+}
+
+if (location.hash === '#swap') {
+  let swapHashCancelled = false;
+  const cancelSwapHash = () => { swapHashCancelled = true; };
+  for (const ev of ['wheel', 'touchstart', 'keydown', 'pointerdown']) {
+    window.addEventListener(ev, cancelSwapHash, { once: true, passive: true });
+  }
+  const alignSwapHash = () => { if (!swapHashCancelled) openSwapFromHash(); };
+  requestAnimationFrame(alignSwapHash);
+  window.addEventListener('load', alignSwapHash, { once: true });
+  // Wallet restoration and web fonts can change the layout after the first scroll.
+  setTimeout(alignSwapHash, 600);
+  setTimeout(alignSwapHash, 1500);
+}
+window.addEventListener('hashchange', openSwapFromHash);
+
 function jumpToSwap() {
   focusSwapPanel();
 }
@@ -2032,7 +2057,7 @@ $('btn-swap').addEventListener('click', async () => {
 const USDT_MASTER = 'EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs';
 const GASLESS_FEE_WALLET = 'UQA_TtrfVDBciAkZFFEeflzRKDnKJIWpWV6Xwf_MoizIhcfq';
 const GASLESS_SERVICE_FEE_USDT = '0.25';
-const GASLESS_RELAYER_URL = ''; // optional custom W5 relayer, e.g. https://relayer.example
+const GASLESS_RELAYER_URL = '';
 let gaslessSeq = 0;
 let gaslessQuoteSeq = 0;
 let gaslessTimer = null;

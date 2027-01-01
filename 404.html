@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0098ea">
+<title>Page not found — TON Portfolio</title>
+<link rel="icon" type="image/png" href="/icon-180.png">
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #08131d; color: #e6f0f7; font-family: "IBM Plex Mono", ui-monospace, monospace; }
+body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.25rem; background-image: radial-gradient(70rem 40rem at 50% -18rem, rgba(0,152,234,.22), transparent 70%); }
+main { width: 100%; max-width: 28rem; background: #0f2130; border: 1px solid #1c3448; border-radius: 14px; padding: 1.75rem 1.25rem; }
+.brand { display: flex; align-items: center; gap: .65rem; color: #0098ea; font-weight: 700; }
+.brand img { width: 32px; height: 32px; border-radius: 8px; }
+.code { color: #7b93a7; margin: 1.5rem 0 0; }
+h1 { font-family: "Space Grotesk", system-ui, sans-serif; font-size: 1.8rem; margin: .3rem 0 .8rem; }
+p { line-height: 1.5; }
+.desc { color: #7b93a7; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
+.actions a { flex: 1; text-align: center; padding: .85rem 1rem; border-radius: 12px; text-decoration: none; font-weight: 700; border: 1px solid #0098ea; color: #e6f0f7; }
+.actions a.primary { background: #0098ea; color: #041018; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><img src="/icon-180.png" alt=""> TON Portfolio</div>
+  <p class="code">404</p>
+  <h1>Page not found</h1>
+  <p class="desc">This page doesn't exist. You'll be taken back to TON Portfolio in a few seconds.</p>
+  <div class="actions">
+    <a class="primary" id="back" href="/">Go to homepage</a>
+    <a id="swap" href="/#swap">Swap tokens</a>
+  </div>
+</main>
+<script>
+(function () {
+  var path = location.pathname;
+  try { path = decodeURIComponent(path); } catch (e) {}
+  var isSwap = path.toLowerCase().indexOf('swap') !== -1;
+  var target = '/' + location.search + (isSwap ? '#swap' : '');
+  var back = document.getElementById('back');
+  back.href = target;
+  if (isSwap) {
+    back.textContent = 'Open swap';
+    document.getElementById('swap').hidden = true;
+    document.querySelector('.desc').textContent = "This page doesn't exist. You'll be taken to the TON Portfolio swap in a few seconds.";
+  }
+  document.getElementById('swap').href = '/' + location.search + '#swap';
+  var refresh = document.createElement('meta');
+  refresh.httpEquiv = 'refresh';
+  refresh.content = (isSwap ? '0' : '5') + ';url=' + target;
+  document.head.appendChild(refresh);
+  if (isSwap) location.replace(target);
+})();
+</script>
+<noscript><meta http-equiv="refresh" content="5;url=/"></noscript>
+</body>
+</html>
