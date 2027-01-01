@@ -229,6 +229,24 @@
   .asset .amt { flex: 1; min-width: 0; font-size: .82rem; color: var(--muted); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .asset .eur { flex: none; min-width: 6.5rem; font-size: .82rem; text-align: right; white-space: nowrap; }
 
+  .asset.has-source { flex-wrap: wrap; row-gap: .25rem; }
+  .asset .price-source { flex: 0 0 100%; padding-left: calc(26px + .9rem); color: var(--mint); font-size: .7rem; }
+  #excludedTokens { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .8rem; scroll-margin-top: 1rem; }
+  #excludedTokens[hidden] { display: none; }
+  #excludedTokens h3 { font-size: .95rem; margin: 0 0 .5rem; font-weight: 500; }
+  .excluded-intro, .excluded-name, .excluded-reason { color: var(--muted); font-size: .76rem; font-weight: 400; }
+  .excluded-intro { margin: 0 0 .5rem; }
+  .excluded-token { padding: .65rem 0; border-bottom: 1px solid rgba(28,52,72,.7); overflow-wrap: anywhere; }
+  .excluded-token:last-child { border-bottom: 0; }
+  .excluded-head { display: flex; justify-content: space-between; align-items: baseline; gap: .8rem; font-size: .82rem; }
+  .excluded-head strong { min-width: 0; font-weight: 500; }
+  .excluded-head > span { flex: none; }
+  .excluded-reason { margin-top: .2rem; }
+  @media (max-width: 30rem) {
+    .asset.has-source { grid-template-areas: "img sym eur" "img amt eur" "img source source"; }
+    .asset .price-source { grid-area: source; padding-left: 0; }
+  }
+
   /* ---- actions ---- */
   .actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 2.5rem; }
   .actions[hidden] { display: none; }
@@ -652,6 +670,7 @@
     <h2 data-i18n="assets">Assets</h2>
     <div id="assetList"></div>
     <button class="act" id="btn-all" type="button" hidden data-i18n="showAll">All tokens</button>
+    <div id="excludedTokens" hidden></div>
   </section>
 
   <div class="actions" id="actions" hidden>
@@ -796,6 +815,7 @@
 </script>
 <script src="js/gasless.js"></script>
 <script src="js/profile.js"></script>
+<script src="js/token-pricing.js?v=1"></script>
 <script src="js/convert.js"></script>
 <script>
 /* ===========================================================
@@ -1515,51 +1535,138 @@ async function loadPortfolio(wallet) {
       value: tonPrice != null ? tonAmount * tonPrice : null
     }];
 
-    let hiddenScam = 0;
+    const excluded = [];
+    const pendingTokens = [];
+    const portfolioCurrency = CURRENCY;
+    const pt = (key, vars) => window.TonPricing ? window.TonPricing.text(LANG, key, vars) : key;
     ((jettons && jettons.balances) || []).forEach(b => {
       const j = b.jetton || {};
-      if (j.verification === 'blacklist') { hiddenScam++; return; }  // podvodné tokeny neukazujeme
       const dec = j.decimals != null ? Number(j.decimals) : 9;
       const amount = Number(b.balance) / Math.pow(10, dec);
       if (!amount) return;
       const p = priceOf(b.price && b.price.prices);
-      items.push({
+      const item = {
         symbol: j.symbol || '?',
         name: j.name || '',
         image: j.image || '',
+        address: j.address || '',
         amount,
         value: p != null ? amount * p : null,
         unverified: j.verification !== 'whitelist'
-      });
+      };
+      if (j.verification === 'blacklist') {
+        item.pricing = { included: false, reason: 'blacklistTonapi' };
+        excluded.push(item);
+      } else if (item.unverified || !(Number(p) > 0)) {
+        item.pricing = { included: false, reason: 'pending' };
+        excluded.push(item);
+        pendingTokens.push({ item, token: {
+          address: item.address, decimals: dec, verification: j.verification,
+          prices: b.price && b.price.prices
+        } });
+      } else {
+        items.push(item);
+      }
     });
 
-    items.sort((a, b) => (a.unverified - b.unverified) || ((b.value || 0) - (a.value || 0)));
-    // do súčtu ide len TON a tokeny overené tonapi.io — ceny neoverených tokenov bývajú umelé
-    const total = items.reduce((s, i) => s + (!i.unverified && i.value ? i.value : 0), 0);
-    const unverifiedCount = items.filter(i => i.unverified).length;
     const neg = diff != null && /^[-\u2212]/.test(String(diff));
+    const amountText = v => v !== 0 && Math.abs(v) < 0.00005 ? String(v) : num(v, 4);
 
-    $('totalValue').textContent = money(total);
-    $('totalSub').innerHTML =
-      `${esc(num(tonAmount))} TON` +
-      (tonPrice != null ? ` · ${t('rate')} ${esc(money(tonPrice))}` : ' · ' + t('rateNA')) +
-      (diff != null ? ` · <span class="${neg ? 'down' : 'up'}">${esc(diff)} ${t('in24h')}</span>` : '') +
-      (unverifiedCount ? `<br>${esc(unverifiedNoteText(unverifiedCount))}` : '');
-    $('total').hidden = false;
+    function drawPortfolio(checking) {
+      items.sort((a, b) => (a.unverified - b.unverified) || ((b.value || 0) - (a.value || 0)));
+      // TON, tokeny overené tonapi.io a tokeny s overenou likviditou na STON.fi
+      const total = items.reduce((sum, i) => sum + (!i.unverified && i.value ? i.value : 0), 0);
+      const dexCount = items.filter(i => i.pricing && i.pricing.included).length;
+      let note = '';
+      if (dexCount) note += '<br>' + esc(pt('included', { n: dexCount }));
+      if (checking) note += '<br>' + esc(pt('checking'));
+      else if (excluded.length) {
+        note += '<br><a href="#excludedTokens" id="excludedTokensLink">' + esc(pt('title', { n: excluded.length })) +
+          '</a> · ' + esc(pt('link'));
+      }
 
-    $('assetList').innerHTML = items.map((i, idx) => `
-      <div class="asset${idx >= 3 ? ' extra' : ''}">
-        <img src="${esc(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">
-        <span class="sym" title="${esc(i.name)}">${esc(i.symbol)}${i.unverified ? ' <small class="warn" title="' + esc(t('unverifiedTitle')) + '">?</small>' : ''}</span>
-        <span class="amt">${esc(num(i.amount, 4))}</span>
-        <span class="eur">${i.value != null ? (i.unverified ? '<span class="warn">' + esc(money(i.value)) + '</span>' : esc(money(i.value))) : '—'}</span>
-      </div>`).join('') +
-      (hiddenScam ? `<p class="muted">${esc(hiddenScamText(hiddenScam))}</p>` : '');
-    $('assets').hidden = false;
-    if (items.length <= 3) $('assets').classList.remove('all');
-    $('btn-all').hidden = items.length <= 3 || $('assets').classList.contains('all');
+      $('totalValue').textContent = money(total);
+      $('totalSub').innerHTML =
+        esc(num(tonAmount)) + ' TON' +
+        (tonPrice != null ? ' · ' + t('rate') + ' ' + esc(money(tonPrice)) : ' · ' + t('rateNA')) +
+        (diff != null ? ' · <span class="' + (neg ? 'down' : 'up') + '">' + esc(diff) + ' ' + t('in24h') + '</span>' : '') +
+        note;
+      $('total').hidden = false;
+      const link = $('excludedTokensLink');
+      if (link) link.addEventListener('click', e => {
+        e.preventDefault();
+        $('excludedTokens').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
 
-    say(t('updated', { time: new Date().toLocaleTimeString(localeOf()), phrase: phrase(items.length, 'asset') }), 'ok');
+      $('assetList').innerHTML = items.map((i, idx) => {
+        const dex = i.pricing && i.pricing.included;
+        const detail = dex ? pt('sourceDetail', {
+          liquidity: num(i.pricing.liquidity, 2),
+          sources: i.pricing.confirmedBy.join(', ')
+        }) : '';
+        return '<div class="asset' + (idx >= 3 ? ' extra' : '') + (dex ? ' has-source' : '') + '">' +
+          '<img src="' + esc(i.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'">' +
+          '<span class="sym" title="' + esc(i.name) + '">' + esc(i.symbol) + '</span>' +
+          '<span class="amt">' + esc(num(i.amount, 4)) + '</span>' +
+          '<span class="eur">' + (i.value != null ? esc(money(i.value)) : '—') + '</span>' +
+          (dex ? '<small class="price-source" title="' + esc(detail) + '">' + esc(pt('source')) + '</small>' : '') +
+          '</div>';
+      }).join('');
+      $('assets').hidden = false;
+      if (items.length <= 3) $('assets').classList.remove('all');
+      $('btn-all').hidden = items.length <= 3 || $('assets').classList.contains('all');
+
+      const box = $('excludedTokens');
+      box.hidden = excluded.length === 0;
+      box.dataset.state = checking ? 'checking' : 'done';
+      box.innerHTML = excluded.length ? (
+        '<h3>' + esc(pt('title', { n: excluded.length })) + '</h3>' +
+        '<p class="excluded-intro">' + esc(pt('intro')) + '</p>' +
+        excluded.map(i => {
+          const reason = i.pricing.reason || 'unavailable';
+          const liquidity = Number(i.pricing.liquidity) || 0;
+          const liquidityText = liquidity > 0 && liquidity < 0.01 ? '<0.01' : num(liquidity, 2);
+          return '<div class="excluded-token" data-reason="' + esc(reason) + '">' +
+            '<div class="excluded-head"><strong title="' + esc(i.address) + '">' + esc(i.symbol) +
+            (i.name && i.name !== i.symbol ? ' <span class="excluded-name">(' + esc(i.name) + ')</span>' : '') +
+            '</strong><span>' + esc(amountText(i.amount)) + '</span></div>' +
+            '<div class="excluded-reason">' + esc(pt(reason, { liquidity: liquidityText })) + '</div>' +
+            '</div>';
+        }).join('')
+      ) : '';
+
+      say(t('updated', { time: new Date().toLocaleTimeString(localeOf()), phrase: phrase(items.length + excluded.filter(i => i.pricing?.reason !== 'blacklistTonapi').length, 'asset') }), 'ok');
+    }
+
+    drawPortfolio(pendingTokens.length > 0);
+    if (pendingTokens.length) {
+      let pricing;
+      try {
+        if (!window.TonPricing) throw new Error('Token pricing unavailable');
+        pricing = await window.TonPricing.resolve(pendingTokens.map(x => x.token), {
+          currency: portfolioCurrency,
+          testnet: isTestnet(wallet),
+          cancelled: () => seq !== loadSeq
+        });
+      } catch (_) {
+        pricing = new Map();
+      }
+      if (seq !== loadSeq) return;
+      for (const entry of pendingTokens) {
+        const result = pricing.get(entry.token.address) || { included: false, reason: 'unavailable' };
+        const item = entry.item;
+        item.pricing = result;
+        if (result.included && Number.isFinite(result.price) && result.price > 0) {
+          item.value = item.amount * result.price;
+          item.unverified = false;
+          excluded.splice(excluded.indexOf(item), 1);
+          items.push(item);
+        } else {
+          item.value = null;
+        }
+      }
+      if (portfolioCurrency === CURRENCY) drawPortfolio(false);
+    }
   } catch (e) {
     if (seq !== loadSeq) return;
     say(t('loadBalFail', { err: errMsg(e) }), 'err');
