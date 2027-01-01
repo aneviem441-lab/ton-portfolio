@@ -763,6 +763,7 @@
       </div>
       <p class="fee-box" id="gaslessQuote">Enter a recipient and amount to see the live USDt balance, network fee, and service fee.</p>
       <button class="act" id="btn-gasless" type="button" data-i18n="gaslessBtn">Send USDt gasless</button>
+      <p class="hint" id="gaslessExtensionsNote" data-i18n="gaslessExtensions">TonAPI may reject wallets with special extensions. In that case, use a regular transfer or a swap instead.</p>
       <p class="hint" data-i18n="gaslessHint">
         For W5 wallets (wallet_v5r1), for example Tonkeeper W5. You sign in your wallet; this page never sees your keys. The network fee is paid in USDt through the gasless relay. A service fee of 0.25 USDt goes to Wallet Jožo. You confirm every signature in your wallet.
       </p>
@@ -953,6 +954,7 @@ const I18N = {
     gaslessConnect: "Connect a W5 wallet to send USDt without holding TON.",
     gaslessQuoteEmpty: "Enter a recipient and amount to see the live USDt balance, network fee, and service fee.",
     gaslessHint: "For W5 wallets (wallet_v5r1), for example Tonkeeper W5. You sign in your wallet; this page never sees your keys. The network fee is paid in USDt through the gasless relay. A service fee of 0.25 USDt goes to Wallet Jožo. You confirm every signature in your wallet.",
+    gaslessExtensions: "TonAPI may reject wallets with special extensions. In that case, use a regular transfer or a swap instead.",
     gaslessNeedW5: "Gasless USDt needs a W5 wallet (wallet_v5r1). This account is {version}. Switch to Tonkeeper W5 or another W5 wallet.",
     gaslessNeedSign: "This wallet cannot sign a gasless message. Update Tonkeeper or use a W5 wallet that supports TON Connect signMessage.",
     gaslessMainnet: "Gasless USDt works only on TON mainnet.",
@@ -1087,6 +1089,7 @@ const I18N = {
     gaslessConnect: "Pripoj W5 peňaženku a pošli USDt aj bez TON na plyn.",
     gaslessQuoteEmpty: "Zadaj príjemcu a sumu. Ukáže sa živý zostatok USDt, sieťový poplatok a poplatok služby.",
     gaslessHint: "Pre W5 peňaženky (wallet_v5r1), napríklad Tonkeeper W5. Podpisuješ vo svojej peňaženke; táto stránka tvoje kľúče nevidí. Sieťový poplatok sa platí v USDt cez gasless relay. Poplatok služby 0,25 USDt ide na peňaženku Jožo. Každý podpis potvrdzuješ v peňaženke.",
+    gaslessExtensions: "Peňaženky so špeciálnymi rozšíreniami môže TonAPI odmietnuť. V takom prípade použite namiesto toho klasický prevod alebo swap.",
     gaslessNeedW5: "Gasless USDt potrebuje W5 peňaženku (wallet_v5r1). Tento účet je {version}. Prejdi na Tonkeeper W5 alebo inú W5 peňaženku.",
     gaslessNeedSign: "Táto peňaženka nevie podpísať gasless správu. Aktualizuj Tonkeeper alebo použi W5 peňaženku s TON Connect signMessage.",
     gaslessMainnet: "Gasless USDt funguje len na TON mainnete.",
@@ -1221,6 +1224,7 @@ const I18N = {
     gaslessConnect: "Подключите кошелёк W5, чтобы отправить USDt без TON на комиссию.",
     gaslessQuoteEmpty: "Введите получателя и сумму — появятся живой баланс USDt, сетевая комиссия и комиссия сервиса.",
     gaslessHint: "Для кошельков W5 (wallet_v5r1), например Tonkeeper W5. Вы подписываете в своём кошельке; эта страница не видит ваши ключи. Сетевая комиссия оплачивается в USDt через gasless-ретранслятор. Комиссия сервиса 0,25 USDt идёт на кошелёк Jožo. Каждую подпись вы подтверждаете в кошельке.",
+    gaslessExtensions: "TonAPI может отклонить кошельки со специальными расширениями. В этом случае используйте обычный перевод или обмен.",
     gaslessNeedW5: "Для gasless USDt нужен кошелёк W5 (wallet_v5r1). Этот аккаунт — {version}. Переключитесь на Tonkeeper W5 или другой кошелёк W5.",
     gaslessNeedSign: "Этот кошелёк не умеет подписывать gasless-сообщение. Обновите Tonkeeper или используйте кошелёк W5 с TON Connect signMessage.",
     gaslessMainnet: "Gasless USDt работает только в сети TON mainnet.",
@@ -2094,7 +2098,12 @@ async function postJSON(url, body) {
     body: JSON.stringify(body)
   });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || ('API ' + r.status));
+  if (!r.ok) {
+    const err = new Error((data && data.error) || ('API ' + r.status));
+    if (data && data.error_code != null) err.error_code = data.error_code;
+    else if (data && data.code != null) err.code = data.code;
+    throw err;
+  }
   return data;
 }
 
@@ -2183,14 +2192,37 @@ async function estimateGaslessStep(wallet, amountUnits, destination) {
     responseDestination: gaslessState.relay
   });
   const base = apiBase(wallet);
-  const raw = await postJSON(`${base}/gasless/estimate/${encodeURIComponent(USDT_MASTER)}`, {
-    wallet_address: addr,
-    wallet_public_key: gaslessState.publicKey,
-    messages: [{ boc: built.bocHex }],
-    throw_error_if_not_enough_jettons: false,
-    return_emulation: false
-  });
+  let raw;
+  try {
+    raw = await postJSON(`${base}/gasless/estimate/${encodeURIComponent(USDT_MASTER)}`, {
+      wallet_address: addr,
+      wallet_public_key: gaslessState.publicKey,
+      messages: [{ boc: built.bocHex }],
+      throw_error_if_not_enough_jettons: false,
+      return_emulation: false
+    });
+  } catch (e) {
+    if (isGaslessExtensionsError(e)) {
+      const friendly = new Error(t('gaslessExtensions'));
+      friendly.gaslessExtensions = true;
+      throw friendly;
+    }
+    throw e;
+  }
+  if (raw && isGaslessExtensionsError(raw)) {
+    const friendly = new Error(t('gaslessExtensions'));
+    friendly.gaslessExtensions = true;
+    throw friendly;
+  }
   return G.normalizeEstimate(raw);
+}
+
+function isGaslessExtensionsError(e) {
+  if (!e) return false;
+  const code = e.error_code ?? e.errorCode ?? e.code;
+  if (String(code) === '40013') return true;
+  const msg = String(e.message || e.error || '');
+  return /extensions are not supported/i.test(msg);
 }
 
 async function refreshGaslessQuote() {
@@ -2245,7 +2277,7 @@ async function refreshGaslessQuote() {
     }
   } catch (e) {
     if (seq !== gaslessQuoteSeq) return;
-    $('gaslessQuote').textContent = t('gaslessEstimateFail', { err: errMsg(e) });
+    $('gaslessQuote').textContent = e && e.gaslessExtensions ? t('gaslessExtensions') : t('gaslessEstimateFail', { err: errMsg(e) });
   }
 }
 
@@ -2344,7 +2376,8 @@ $('btn-gasless').addEventListener('click', async () => {
     setTimeout(() => { if (tonConnectUI.wallet) loadPortfolio(tonConnectUI.wallet); loadGaslessState(tonConnectUI.wallet); }, 12000);
   } catch (e) {
     const m = errMsg(e);
-    say(isUserReject(m) ? t('gaslessCancel') : t('gaslessFail', { err: m }), isUserReject(m) ? '' : 'err');
+    if (e && e.gaslessExtensions) say(t('gaslessExtensions'), 'err');
+    else say(isUserReject(m) ? t('gaslessCancel') : t('gaslessFail', { err: m }), isUserReject(m) ? '' : 'err');
   } finally {
     gaslessBusy = false;
     $('btn-gasless').disabled = false;
