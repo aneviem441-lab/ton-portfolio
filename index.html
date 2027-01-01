@@ -1850,10 +1850,25 @@ let swapBusy = false;
   $('swapAmount').addEventListener('input', changed);
 })();
 
+// The fixed bottom "Swap" shortcut used to sit on top of the swap form on phones
+// (it covered the amount field on 390x844 and the pair chips on 375x667), so taps
+// meant for the form hit the shortcut instead. Hide it while the form is on screen.
+let swapPanelOnScreen = false;
+
 function syncSwapShortcuts() {
   const hidden = !!($('swapPanel') && $('swapPanel').hidden);
   if ($('btn-top-swap')) $('btn-top-swap').hidden = hidden;
-  if ($('btn-sticky-swap')) $('btn-sticky-swap').hidden = hidden;
+  if ($('btn-sticky-swap')) $('btn-sticky-swap').hidden = hidden || swapPanelOnScreen;
+}
+
+function watchSwapPanelVisibility() {
+  const panel = $('swapPanel');
+  if (!panel || typeof IntersectionObserver !== 'function') return;
+  const io = new IntersectionObserver((entries) => {
+    for (const entry of entries) swapPanelOnScreen = entry.isIntersecting;
+    syncSwapShortcuts();
+  }, { threshold: 0 });
+  io.observe(panel);
 }
 
 function syncPairChips() {
@@ -1911,6 +1926,7 @@ function shareTonPortfolio() {
 
 showAdHero();
 syncSwapShortcuts();
+watchSwapPanelVisibility();
 syncPairChips();
 if ($('btn-ad-swap')) $('btn-ad-swap').addEventListener('click', startAdSwap);
 if ($('btn-top-swap')) $('btn-top-swap').addEventListener('click', jumpToSwap);
