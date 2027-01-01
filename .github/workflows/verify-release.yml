@@ -184,3 +184,13 @@ jobs:
               process.exit(1);
             });
           '
+      - name: Gasless availability (warn only)
+        continue-on-error: true
+        run: |
+          cfg=$(curl -sf --max-time 15 https://tonapi.io/v2/gasless/config || true)
+          if echo "$cfg" | grep -q "b113a994b5024a16719f69139328eb759596c38a25f59028b146fecdc3621dfe"; then
+            echo "Gasless USDT OK"
+          else
+            echo "Gasless config empty/changed"
+            echo "::warning::TonAPI gasless config unavailable or USDT missing"
+          fi
