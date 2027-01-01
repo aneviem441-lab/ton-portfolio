@@ -1,0 +1,186 @@
+name: Verify Release
+
+on:
+  push:
+    branches: [ main ]
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+jobs:
+  smoke-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Verify static files in repo
+        run: |
+          set -e
+          test -f CNAME
+          grep -q "tonportfolio.app" CNAME
+          test -f index.html
+          test -f tonconnect-manifest.json
+          test -f swap/index.html
+          test -f 404.html
+
+          # Tvrdý fail, ak je vo frontende aktívny (nezakomentovaný) placeholder relayera
+          active_relayer=$(grep -rnE 'relayer\.example' index.html js/ 2>/dev/null | grep -vE '^\s*(//|<!--|\*)' || true)
+          if [ -n "$active_relayer" ]; then
+            echo "ERROR: Active relayer.example found in frontend:"
+            echo "$active_relayer"
+            exit 1
+          fi
+
+      - name: Wait for GitHub Pages and check live URLs
+        run: |
+          set -e
+          check_200() {
+            url="$1"
+            code=$(curl -sS -o /tmp/body.$$ -w "%{http_code}" -L --max-time 25 "$url")
+            echo "$url -> HTTP $code"
+            test "$code" -eq 200
+            rm -f /tmp/body.$$
+          }
+
+          # Počkaj kým GitHub Pages zverejní novú verziu
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" -L --max-time 15 "https://tonportfolio.app/swap")
+            if [ "$code" -eq 200 ]; then break; fi
+            sleep 10
+          done
+
+          check_200 "https://tonportfolio.app/"
+          check_200 "https://tonportfolio.app/swap"
+          check_200 "https://tonportfolio.app/tonconnect-manifest.json"
+          check_200 "https://tonportfolio.app/icon-180.png"
+          check_200 "https://t.me/Jojo1809bot/app"
+
+          # Worker health check
+          health=$(curl -sf --max-time 15 "https://api.tonportfolio.app/app/health")
+          echo "Worker health: $health"
+          echo "$health" | grep -q '"ok":true'
+
+          # Menu bota @Jojo1809bot (s retry kvôli Render cold startu)
+          for attempt in 1 2 3; do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" -L --max-time 30 "https://preauth-terminal.onrender.com/krypto/")
+            echo "/krypto/ -> HTTP $code (attempt $attempt)"
+            if [ "$code" -eq 200 ]; then break; fi
+            sleep 10
+          done
+          test "$code" -eq 200
+
+      - name: Verify swap API fees, quotes, and build (with Render cold-start retry)
+        env:
+          SWAP_TEST_SENDER: ${{ vars.SWAP_TEST_SENDER }}
+        run: |
+          set -e
+          fetch_with_retry() {
+            url="$1"
+            for attempt in 1 2 3; do
+              res=$(curl -sf --max-time 30 "$url" || true)
+              if [ -n "$res" ]; then
+                echo "$res"
+                return 0
+              fi
+              echo "Retry $attempt for $url (Render cold start)..." >&2
+              sleep 10
+            done
+            echo "FAILED: $url" >&2
+            return 1
+          }
+
+          # 1. Kontrola referral peňaženky a 100 bps poplatku
+          fees=$(fetch_with_retry "https://preauth-terminal.onrender.com/api/swap/fees")
+          echo "Fees response: $fees"
+          echo "$fees" | grep -q "UQA_Ttrf"
+          echo "$fees" | grep -q "100"
+
+          # 2. Kontrola nenulových cenových ponúk + POST /api/swap/build (len zostavenie)
+          node -e '
+            const base = "https://preauth-terminal.onrender.com";
+            const pairs = [
+              { from: "TON", to: "USDT" },
+              { from: "GRAM", to: "USDT" },
+              { from: "NOT", to: "GRAM" }
+            ];
+            const sender = process.env.SWAP_TEST_SENDER || "UQA_Ttrf_PLACEHOLDER";
+
+            async function postBuildWithRetry(payload) {
+              for (let attempt = 1; attempt <= 3; attempt++) {
+                const res = await fetch(`${base}/api/swap/build`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(payload)
+                });
+                if (res.ok) return res.json();
+                if (attempt < 3) {
+                  console.warn(`Retry ${attempt} for /api/swap/build (HTTP ${res.status})...`);
+                  await new Promise(r => setTimeout(r, 10000));
+                  continue;
+                }
+                throw new Error(`Build failed: HTTP ${res.status}`);
+              }
+            }
+
+            (async () => {
+              const nowSec = Math.floor(Date.now() / 1000);
+
+              for (const p of pairs) {
+                const url = `${base}/api/swap/quote?from=${p.from}&to=${p.to}&amount=1`;
+                const r = await fetch(url);
+                if (!r.ok) throw new Error(`Quote failed for ${p.from}->${p.to}: HTTP ${r.status}`);
+                const data = await r.json();
+                const out = Number(data.receiveAmount ?? data.amountOut ?? data.outAmount ?? data.outputAmount ?? 0);
+                console.log(`${p.from}->${p.to}: ${out}`);
+                if (!out || out <= 0) throw new Error(`Zero/invalid quote for ${p.from}->${p.to}`);
+
+                if (p.from === "GRAM" && p.to === "USDT") {
+                  const diffRatio = Math.abs(out - 0.694) / 0.694;
+                  if (diffRatio > 0.5) {
+                    console.warn(`WARN: GRAM->USDT (${out}) differs >50% from reference 0.694`);
+                  }
+                }
+
+                const buildRes = await postBuildWithRetry({
+                  from: p.from,
+                  to: p.to,
+                  amount: "1",
+                  userAddress: sender,
+                  quote: data
+                });
+
+                const messages =
+                  buildRes?.messages ??
+                  buildRes?.transaction?.messages ??
+                  buildRes?.payload?.messages ??
+                  [];
+
+                if (!Array.isArray(messages) || messages.length < 1) {
+                  throw new Error(`Build returned no TonConnect messages for ${p.from}->${p.to}`);
+                }
+
+                const validUntil =
+                  buildRes?.validUntil ??
+                  buildRes?.transaction?.validUntil ??
+                  buildRes?.payload?.validUntil;
+
+                if (validUntil !== undefined) {
+                  const expSec = validUntil > 1e12 ? Math.floor(validUntil / 1000) : Number(validUntil);
+                  if (!expSec || expSec <= nowSec) {
+                    throw new Error(`Expired validUntil in build for ${p.from}->${p.to}: ${validUntil}`);
+                  }
+                }
+
+                const serialized = JSON.stringify(buildRes);
+                if (serialized.includes("referral") && !serialized.includes("UQA_Ttrf")) {
+                  throw new Error(`Referral mismatch in build for ${p.from}->${p.to}`);
+                }
+
+                console.log(`Build OK (${p.from}->${p.to}): ${messages.length} message(s)`);
+              }
+            })().catch(err => {
+              console.error(err);
+              process.exit(1);
+            });
+          '
