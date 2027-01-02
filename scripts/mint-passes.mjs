@@ -25,6 +25,7 @@ if (process.argv.includes('--send') && process.env.PASS_MINT_LOCK_HELD !== '1') 
 
 const { mnemonicToPrivateKey } = await import('@ton/crypto');
 const { WalletContractV5R1 } = await import('@ton/ton');
+const { createLiteserver, decodeTransaction } = await import('./liteserver.mjs');
 const { Address, Cell, beginCell, contractAddress, internal, storeMessage, toNano, SendMode } = await import('@ton/core');
 
 export const OWNER = 'UQA_TtrfVDBciAkZFFEeflzRKDnKJIWpWV6Xwf_MoizIhcfq';
@@ -108,7 +109,37 @@ export function unprocessed(payments, ledger) {
   return out;
 }
 
+let lite = null;
+let liteDisabled = process.env.TON_LITESERVERS === '0';
+
+async function withLiteserver(primary, fallback) {
+  if (!liteDisabled) {
+    try {
+      if (!lite) lite = createLiteserver({ timeoutMs: 60000 });
+      return { source: 'liteserver', value: await primary(lite) };
+    } catch (e) {
+      liteDisabled = true;
+      if (lite) { lite.close(); lite = null; }
+      console.error('liteserver unavailable, using tonapi: ' + e.message);
+    }
+  }
+  return { source: 'tonapi', value: await fallback() };
+}
+
 async function transactionsSince(account, since) {
+  const r = await withLiteserver(async (client) => {
+    const data = await client.request({ op: 'transactions', address: raw(account), since });
+    const txs = [];
+    for (const encoded of data.transactions) txs.push(await decodeTransaction(encoded, account));
+    return txs;
+  }, () => tonapiTransactionsSince(account, since));
+  transactionSource = r.source;
+  return r.value;
+}
+
+let transactionSource = null;
+
+async function tonapiTransactionsSince(account, since) {
   const out = [];
   let before;
   for (let page = 0; page < 50; page++) {
@@ -127,11 +158,16 @@ async function transactionsSince(account, since) {
 
 async function incomingPayments() {
   const txs = await transactionsSince(OWNER, SALES_START);
+  console.log(JSON.stringify({ source: transactionSource, transactions: txs.length }));
+  paymentTransactions = new Map(txs.map((t) => [t.hash, t]));
   return txs.sort((a, b) => Number(BigInt(a.lt) - BigInt(b.lt))).map(paymentFromTransaction).filter(Boolean);
 }
 
 async function collectionState() {
-  const acc = await api('blockchain/accounts/' + COLLECTION);
+  const acc = (await withLiteserver(async (client) => {
+    const a = await client.request({ op: 'account', address: raw(COLLECTION) });
+    return { status: a.status, data: a.data ? Buffer.from(a.data, 'base64').toString('hex') : null };
+  }, () => api('blockchain/accounts/' + COLLECTION))).value;
   if (acc.status !== 'active') throw new Error('collection is not active');
   const s = Cell.fromBoc(Buffer.from(acc.data, 'hex'))[0].beginParse();
   const owner = s.loadAddress();
@@ -162,6 +198,29 @@ function mintQuery(message) {
   } catch {
     return null;
   }
+}
+
+let paymentTransactions = new Map();
+
+async function confirmPayment(p) {
+  const tx = paymentTransactions.get(p.txHash);
+  if (!tx) throw new Error('payment transaction missing');
+  const r = await withLiteserver(async (client) => {
+    const data = await client.request({ op: 'confirm', address: raw(OWNER), lt: String(tx.lt), hash: p.txHash });
+    return decodeTransaction(data.transaction, OWNER);
+  }, async () => {
+    const data = await api('blockchain/transactions/' + p.txHash);
+    return data;
+  });
+  // tonapi may encode hashes as base64; the original fallback read already used hex.
+  const got = r.value;
+  const normalize = (h) => /^[0-9a-fA-F]{64}$/.test(String(h || '')) ? String(h).toLowerCase() : Buffer.from(String(h || ''), 'base64').toString('hex');
+  const normalized = { ...got, hash: normalize(got.hash) };
+  const confirmed = paymentFromTransaction(normalized);
+  if (!confirmed || confirmed.txHash !== p.txHash || confirmed.comment !== p.comment || confirmed.payer !== p.payer || confirmed.amount !== p.amount) {
+    throw new Error('pass payment could not be confirmed: ' + p.txHash);
+  }
+  console.log(JSON.stringify({ confirmedPayment: p.txHash, source: r.source }));
 }
 
 function same(a, b) {
@@ -203,7 +262,10 @@ async function main() {
         save();
         return true;
       }
-      const item = await api('blockchain/accounts/' + f.item, true);
+      const item = (await withLiteserver(
+        (client) => client.request({ op: 'account', address: raw(f.item) }),
+        () => api('blockchain/accounts/' + f.item, true)
+      )).value;
       if (!item || item.status !== 'active' || !item.data) return false;
       const { ...entry } = f;
       ledger.minted.push({ ...entry, collectionTx: c.hash, mintedAt: new Date().toISOString() });
@@ -260,7 +322,11 @@ async function main() {
     const state = await collectionState();
     const index = state.index;
     const item = itemAddress(state.itemCode, index);
-    const balance = BigInt((await api('accounts/' + raw(OWNER))).balance);
+    await confirmPayment(p);
+    const balance = BigInt((await withLiteserver(
+      (client) => client.request({ op: 'account', address: raw(OWNER) }),
+      () => api('accounts/' + raw(OWNER))
+    )).value.balance);
     if (balance - MINT_VALUE - FEE_RESERVE < MIN_RESERVE) {
       console.log(JSON.stringify({ deferred: p.comment, reason: 'owner balance would drop below 0.1 TON', balanceTon: Number(balance) / 1e9 }));
       return;
@@ -306,5 +372,9 @@ async function main() {
 
 const isMain = process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
 if (isMain) {
-  await main();
+  try {
+    await main();
+  } finally {
+    if (lite) lite.close();
+  }
 }

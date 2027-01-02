@@ -1,0 +1,7 @@
+pytoniq==0.1.44
+pytoniq-core==0.2.2
+pycryptodomex==3.24.2
+requests==2.34.2
+x25519==0.0.2
+bitarray==3.13.1
+pynacl==1.6.2
