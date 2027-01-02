@@ -678,6 +678,21 @@
     </div>
   </section>
 
+  <section class="panel" id="passPanel">
+    <h2 data-i18n="passTitle">TON Portfolio Pass</h2>
+    <div class="send-form">
+      <div style="display:flex;gap:14px;align-items:center">
+        <img src="nft/pass.png" alt="TON Portfolio Pass" width="88" height="88" style="border-radius:14px">
+        <p class="hint" data-i18n="passDesc">A TON Portfolio Pass NFT. The wallet that holds it pays a 0.5% swap service fee instead of 1% in TON Portfolio.</p>
+      </div>
+      <p class="fee-box" id="passStatus" data-i18n="passStatusIdle">Connect your wallet to buy a pass or check whether you already hold one.</p>
+      <button class="act" id="btn-buy-pass" type="button" data-i18n="passBuy">Buy Pass (1 TON)</button>
+      <p class="hint" id="passOrder" hidden></p>
+      <p class="hint" data-i18n="passHint">You pay 1 TON to the TON Portfolio wallet through TON Connect and confirm it in your wallet. The pass is minted to your wallet after the payment is confirmed on-chain.</p>
+      <p class="hint"><a href="https://getgems.io/collection/EQBT8plqZAxKfWWyY2M8cbwuLIru4EjfL5tppJCKc2_5L6Po" target="_blank" rel="noopener" data-i18n="passGetgems">View the collection on Getgems</a></p>
+    </div>
+  </section>
+
   <section class="panel" id="assets" hidden>
     <h2 data-i18n="assets">Assets</h2>
     <div id="assetList"></div>
@@ -819,7 +834,7 @@
   function imeads() { iMeAdsLayer.push(arguments); }
 </script>
 <script async src="https://ad.api.imem.me/static/pixel-v2.min.js" data-pk="pub_kPa_5EA6u6oMILHyhRe30g"></script>
-<script src="https://unpkg.com/@tonconnect/ui@6.2.1/dist/tonconnect-ui.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@tonconnect/ui@6.2.2/dist/tonconnect-ui.min.js" crossorigin="anonymous"></script>
 <script type="module">
   import * as TonCore from 'https://esm.sh/@ton/core@0.63.1';
   window.TonCore = TonCore;
@@ -829,6 +844,7 @@
 <script src="js/profile.js"></script>
 <script src="js/token-pricing.js?v=1"></script>
 <script src="js/convert.js"></script>
+<script src="js/pass.js"></script>
 <script>
 /* ===========================================================
    NASTAVENIE
@@ -1018,7 +1034,19 @@ const I18N = {
     profileBadSize: "The avatar must be 10 MB or smaller.",
     profileAvatarSaved: "Avatar updated.",
     profileAvatarRemoved: "Avatar removed.",
-    profileAvatarFail: "Could not update the avatar: {err}"
+    profileAvatarFail: "Could not update the avatar: {err}",
+    passTitle: "TON Portfolio Pass",
+    passDesc: "A TON Portfolio Pass NFT. The wallet that holds it pays a 0.5% swap service fee instead of 1% in TON Portfolio.",
+    passStatusIdle: "Connect your wallet to buy a pass or check whether you already hold one.",
+    passBuy: "Buy Pass (1 TON)",
+    passHint: "You pay 1 TON to the TON Portfolio wallet through TON Connect and confirm it in your wallet. The pass is minted to your wallet after the payment is confirmed on-chain.",
+    passGetgems: "View the collection on Getgems",
+    passHolder: "This wallet holds a TON Portfolio Pass: swap service fee 0.5%.",
+    passNotHolder: "This wallet does not hold a TON Portfolio Pass yet.",
+    passSent: "Payment sent. Waiting for confirmation on-chain…",
+    passPaid: "Payment confirmed. Your pass will be minted to this wallet shortly.",
+    passPending: "Payment not visible yet. It usually shows up within a minute.",
+    passOrder: "Payment comment: {comment}",
   },
   sk: {
     title: "TON Portfolio — peňaženka a portfólio",
@@ -1154,7 +1182,19 @@ const I18N = {
     profileBadSize: "Avatar môže mať najviac 10 MB.",
     profileAvatarSaved: "Avatar aktualizovaný.",
     profileAvatarRemoved: "Avatar odstránený.",
-    profileAvatarFail: "Avatar sa nepodarilo upraviť: {err}"
+    profileAvatarFail: "Avatar sa nepodarilo upraviť: {err}",
+    passTitle: "TON Portfolio Pass",
+    passDesc: "NFT TON Portfolio Pass. Peňaženka, ktorá ho drží, platí pri výmene v TON Portfolio poplatok služby 0,5 % namiesto 1 %.",
+    passStatusIdle: "Pripoj peňaženku, aby si si mohol kúpiť pass alebo zistiť, či ho už máš.",
+    passBuy: "Kúpiť Pass (1 TON)",
+    passHint: "Zaplatíš 1 TON na peňaženku TON Portfolio cez TON Connect a potvrdíš to vo svojej peňaženke. Pass sa vyrazí do tvojej peňaženky po potvrdení platby v blockchaine.",
+    passGetgems: "Pozrieť kolekciu na Getgems",
+    passHolder: "Táto peňaženka má TON Portfolio Pass: poplatok služby pri výmene 0,5 %.",
+    passNotHolder: "Táto peňaženka zatiaľ nemá TON Portfolio Pass.",
+    passSent: "Platba odoslaná. Čakám na potvrdenie v blockchaine…",
+    passPaid: "Platba potvrdená. Pass bude čoskoro vyrazený do tejto peňaženky.",
+    passPending: "Platba zatiaľ nie je viditeľná. Zvyčajne sa ukáže do minúty.",
+    passOrder: "Komentár platby: {comment}",
   },
   ru: {
     title: "TON Portfolio — кошелёк и портфель",
@@ -1290,7 +1330,19 @@ const I18N = {
     profileBadSize: "Аватар должен быть не больше 10 МБ.",
     profileAvatarSaved: "Аватар обновлён.",
     profileAvatarRemoved: "Аватар удалён.",
-    profileAvatarFail: "Не удалось обновить аватар: {err}"
+    profileAvatarFail: "Не удалось обновить аватар: {err}",
+    passTitle: "TON Portfolio Pass",
+    passDesc: "NFT TON Portfolio Pass. Кошелёк, который им владеет, платит при обмене в TON Portfolio комиссию сервиса 0,5 % вместо 1 %.",
+    passStatusIdle: "Подключите кошелёк, чтобы купить pass или проверить, есть ли он у вас.",
+    passBuy: "Купить Pass (1 TON)",
+    passHint: "Вы платите 1 TON на кошелёк TON Portfolio через TON Connect и подтверждаете это в своём кошельке. Pass будет выпущен на ваш кошелёк после подтверждения платежа в блокчейне.",
+    passGetgems: "Посмотреть коллекцию на Getgems",
+    passHolder: "У этого кошелька есть TON Portfolio Pass: комиссия сервиса при обмене 0,5 %.",
+    passNotHolder: "У этого кошелька пока нет TON Portfolio Pass.",
+    passSent: "Платёж отправлен. Ждём подтверждения в блокчейне…",
+    passPaid: "Платёж подтверждён. Pass скоро будет выпущен на этот кошелёк.",
+    passPending: "Платёж пока не виден. Обычно он появляется в течение минуты.",
+    passOrder: "Комментарий платежа: {comment}",
   }
 };
 
@@ -1883,6 +1935,7 @@ function trackImeSwapSent(wallet) {
 
 tonConnectUI.onStatusChange((wallet) => {
   render(wallet);
+  refreshPassStatus(wallet);
   if (wallet) {
     trackImeNewUser(wallet);
     imeEvent('signup');
@@ -1892,6 +1945,7 @@ tonConnectUI.onStatusChange((wallet) => {
 }, (err) => say(t('connectFail', { err: errMsg(err) }), 'err'));
 tonConnectUI.connectionRestored.then(() => {
   render(tonConnectUI.wallet);
+  refreshPassStatus(tonConnectUI.wallet);
   if (tonConnectUI.wallet) {
     trackImeNewUser(tonConnectUI.wallet);
     imeEvent('signup');
@@ -2006,6 +2060,7 @@ $('btn-send').addEventListener('click', async () => {
 
 const SWAP_API = 'https://preauth-terminal.onrender.com/api/swap';
 const SWAP_FEE_BPS = 100;
+const SWAP_PASS_FEE_BPS = 50;
 const SWAP_REFERRAL = 'UQA_TtrfVDBciAkZFFEeflzRKDnKJIWpWV6Xwf_MoizIhcfq';
 const SWAP_TOKENS = ['TON', 'USDT', 'NOT', 'DOGS', 'STON', 'TONP'];
 let swapSeq = 0;
@@ -2190,7 +2245,10 @@ async function swapQuote() {
   if (!p.amount || !(Number(p.amount) > 0)) { $('swapQuote').textContent = t('quoteEmpty'); return; }
   $('swapQuote').textContent = t('loadingQuote');
   try {
-    const r = await fetch(SWAP_API + '/quote?' + new URLSearchParams(p));
+    const qp = { ...p };
+    const qw = (typeof tonConnectUI !== 'undefined' && tonConnectUI.wallet) ? tonConnectUI.wallet.account.address : '';
+    if (qw) qp.wallet = qw;
+    const r = await fetch(SWAP_API + '/quote?' + new URLSearchParams(qp));
     const q = await r.json().catch(() => ({}));
     if (seq !== swapSeq) return;
     if (!r.ok) throw new Error(q.error || ('API ' + r.status));
@@ -2220,7 +2278,8 @@ $('btn-swap').addEventListener('click', async () => {
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || ('API ' + r.status));
-    if (!data.quote || Number(data.quote.serviceFeeBps) !== SWAP_FEE_BPS || data.quote.referralAddress !== SWAP_REFERRAL) {
+    const feeBps = data.quote ? Number(data.quote.serviceFeeBps) : NaN;
+    if (!data.quote || (feeBps !== SWAP_FEE_BPS && feeBps !== SWAP_PASS_FEE_BPS) || data.quote.referralAddress !== SWAP_REFERRAL) {
       throw new Error(t('feeMismatch'));
     }
     if (!Array.isArray(data.messages) || data.messages.length !== 1) throw new Error(t('stonNoTx'));
@@ -2238,6 +2297,58 @@ $('btn-swap').addEventListener('click', async () => {
   } finally {
     swapBusy = false;
     $('btn-swap').disabled = false;
+  }
+});
+
+
+/* ---------- TON Portfolio Pass ---------- */
+let passPollTimer = null;
+
+async function refreshPassStatus(wallet) {
+  const el = $('passStatus');
+  if (!el || !window.TonPass) return;
+  if (!wallet) { el.textContent = t('passStatusIdle'); return; }
+  try {
+    const holds = await window.TonPass.holdsPass(wallet.account.address);
+    el.textContent = holds ? t('passHolder') : t('passNotHolder');
+  } catch (_) {
+    el.textContent = t('passNotHolder');
+  }
+}
+
+function pollPassPayment(comment, buyer, tries) {
+  clearTimeout(passPollTimer);
+  if (tries <= 0) { $('passStatus').textContent = t('passPending'); return; }
+  passPollTimer = setTimeout(async () => {
+    try {
+      const paid = await window.TonPass.findPayment(comment, buyer);
+      if (paid) { $('passStatus').textContent = t('passPaid'); say(t('passPaid'), 'ok'); return; }
+    } catch (_) {}
+    pollPassPayment(comment, buyer, tries - 1);
+  }, 10000);
+}
+
+if ($('btn-buy-pass')) $('btn-buy-pass').addEventListener('click', async () => {
+  const wallet = tonConnectUI.wallet;
+  if (!wallet) { tonConnectUI.openModal(); return; }
+  if (String(wallet.account.chain) !== '-239') { say(t('swapMainnet'), 'err'); return; }
+  if (!window.TonPass || !window.TonCore) { say(t('tcMissing'), 'err'); return; }
+  const buyer = wallet.account.address;
+  const comment = window.TonPass.newComment();
+  $('btn-buy-pass').disabled = true;
+  try {
+    say(t('waitWallet'));
+    await tonConnectUI.sendTransaction(window.TonPass.buildPurchase(comment, wallet.account.chain));
+    $('passOrder').hidden = false;
+    $('passOrder').textContent = t('passOrder', { comment });
+    $('passStatus').textContent = t('passSent');
+    say(t('passSent'), 'ok');
+    pollPassPayment(comment, buyer, 30);
+  } catch (e) {
+    const m = errMsg(e);
+    say(isUserReject(m) ? t('txCancel') : t('txFail', { err: m }), isUserReject(m) ? '' : 'err');
+  } finally {
+    $('btn-buy-pass').disabled = false;
   }
 });
 

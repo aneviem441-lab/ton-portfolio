@@ -1,6 +1,6 @@
 {
-  "name": "TON Smart Challenge #2",
-  "description": "TON Smart Challenge #2 Winners Trophy",
-  "image": "https://tonportfolio.app/nft/smart-challenge1.png",
-  "social_links": []
+  "name": "TON Portfolio Pass",
+  "description": "TON Portfolio Pass collection by TON Portfolio (tonportfolio.app). Pass holders pay a 0.5% swap service fee instead of 1% in TON Portfolio.",
+  "image": "https://tonportfolio.app/nft/pass.png",
+  "social_links": ["https://tonportfolio.app"]
 }

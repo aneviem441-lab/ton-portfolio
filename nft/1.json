@@ -1,7 +1,8 @@
 {
-  "name": "TON Smart Challenge #2 Winners Trophy",
-  "description": "TON Smart Challenge #2 Winners Trophy 1 place out of 181",
-  "image": "https://tonportfolio.app/nft/duck.png",
-  "content_url": "https://tonportfolio.app/nft/dimond_1_VP9.webm",
-  "attributes": []
+  "name": "TON Portfolio Pass",
+  "description": "TON Portfolio Pass. The holder pays a 0.5% swap service fee instead of 1% when swapping in TON Portfolio (tonportfolio.app) with the wallet that holds this pass.",
+  "image": "https://tonportfolio.app/nft/pass.png",
+  "attributes": [
+    { "trait_type": "Benefit", "value": "0.5% swap fee instead of 1%" }
+  ]
 }
