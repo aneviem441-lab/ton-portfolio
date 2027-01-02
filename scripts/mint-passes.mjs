@@ -1,118 +1,310 @@
 #!/usr/bin/env node
 // Queued minter for TON Portfolio Pass.
-// Finds incoming payments to the owner wallet with comment "tppass-..." and at least
+// Finds confirmed incoming payments to the owner wallet with comment "tppass-..." and at least
 // the pass price, then mints the next collection index to the payer.
-// Dry run by default. Pass --send to broadcast. The owner key is read from
-// PASS_MINTER_MNEMONIC (env) or from WALLET_PRIVATE_KEY in the env file given by
-// PASS_MINTER_ENV_FILE (default /workspace/evaa-liquidator/.env). Never printed.
+// Dry run by default. Pass --send to broadcast. The owner key is read only from
+// WALLET_PRIVATE_KEY in the env file (default /workspace/evaa-liquidator/.env). Never printed.
 import fs from 'fs';
-import { mnemonicToPrivateKey } from '@ton/crypto';
-import { WalletContractV5R1 } from '@ton/ton';
-import { Address, beginCell, internal, storeMessage, toNano, SendMode } from '@ton/core';
+import path from 'path';
+import crypto from 'crypto';
+import { spawnSync } from 'child_process';
+import { fileURLToPath } from 'url';
 
-const OWNER = 'UQA_TtrfVDBciAkZFFEeflzRKDnKJIWpWV6Xwf_MoizIhcfq';
-const COLLECTION = 'EQBT8plqZAxKfWWyY2M8cbwuLIru4EjfL5tppJCKc2_5L6Po';
+const LEDGER = process.env.PASS_LEDGER || fileURLToPath(new URL('./pass-ledger.json', import.meta.url));
+
+// Serialize every send run, including manual ones, so two processes cannot mint the same payment.
+if (process.argv.includes('--send') && process.env.PASS_MINT_LOCK_HELD !== '1') {
+  fs.mkdirSync(path.dirname(LEDGER), { recursive: true });
+  const r = spawnSync('flock', ['-n', '-E', '75', LEDGER + '.lock', process.execPath, fileURLToPath(import.meta.url), ...process.argv.slice(2)], {
+    stdio: 'inherit',
+    env: { ...process.env, PASS_MINT_LOCK_HELD: '1' }
+  });
+  if (r.status === 75) { console.log('another mint run holds the lock, skipping'); process.exit(0); }
+  process.exit(r.status ?? 1);
+}
+
+const { mnemonicToPrivateKey } = await import('@ton/crypto');
+const { WalletContractV5R1 } = await import('@ton/ton');
+const { Address, Cell, beginCell, contractAddress, internal, storeMessage, toNano, SendMode } = await import('@ton/core');
+
+export const OWNER = 'UQA_TtrfVDBciAkZFFEeflzRKDnKJIWpWV6Xwf_MoizIhcfq';
+export const COLLECTION = 'EQBT8plqZAxKfWWyY2M8cbwuLIru4EjfL5tppJCKc2_5L6Po';
 const PRICE = toNano(process.env.PASS_PRICE_TON || '1');
 const MINT_VALUE = toNano('0.03');
 const ITEM_AMOUNT = toNano('0.025');
 const MIN_RESERVE = toNano('0.1');
+const FEE_RESERVE = toNano('0.005');
 const COMMENT_RE = /^tppass-[a-z0-9]{8,32}$/;
-const LEDGER = process.env.PASS_LEDGER || new URL('./pass-ledger.json', import.meta.url).pathname;
+// The pass went on sale on 2027-01-02.
+const SALES_START = Date.parse('2027-01-02T00:00:00Z') / 1000;
 const send = process.argv.includes('--send');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const raw = (a) => Address.parse(a).toRawString().toLowerCase();
 
-async function api(path) {
+async function api(p, allow404 = false) {
   for (let i = 0; i < 6; i++) {
-    const r = await fetch('https://tonapi.io/v2/' + path);
+    const r = await fetch('https://tonapi.io/v2/' + p, { signal: AbortSignal.timeout(20000) });
     if (r.status === 429 || r.status >= 500) { await sleep(1500 * (i + 1)); continue; }
-    if (!r.ok) throw new Error('tonapi ' + r.status + ' ' + path);
+    if (allow404 && r.status === 404) return null;
+    if (!r.ok) throw new Error('tonapi ' + r.status + ' ' + p);
     return r.json();
   }
   throw new Error('tonapi rate limited');
 }
 
 function readMnemonic() {
-  if (process.env.PASS_MINTER_MNEMONIC) return process.env.PASS_MINTER_MNEMONIC;
   const file = process.env.PASS_MINTER_ENV_FILE || '/workspace/evaa-liquidator/.env';
   const line = fs.readFileSync(file, 'utf8').split(/\r?\n/).find((l) => /^\s*(export\s+)?WALLET_PRIVATE_KEY\s*=/.test(l));
   if (!line) throw new Error('minter key not found');
   return line.split('=').slice(1).join('=').trim().replace(/^["']|["']$/g, '');
 }
 
-async function incomingPayments() {
+function decodeComment(body) {
+  if (!body) return '';
+  try {
+    const s = Cell.fromBoc(Buffer.from(body, 'hex'))[0].beginParse();
+    if (s.remainingBits < 32 || s.loadUint(32) !== 0) return '';
+    if (s.remainingBits % 8 !== 0 || s.remainingRefs !== 0) return '';
+    return s.loadBuffer(s.remainingBits / 8).toString('utf8').trim();
+  } catch {
+    return '';
+  }
+}
+
+/** Extract a confirmed pass payment from a transaction of the owner wallet. */
+export function paymentFromTransaction(tx) {
+  const m = tx?.in_msg;
+  if (!tx || tx.success !== true || tx.aborted || !m || m.msg_type !== 'int_msg' || m.bounced) return null;
+  if (!m.source?.address || !m.destination?.address || !tx.hash) return null;
+  try {
+    if (raw(m.destination.address) !== raw(OWNER)) return null;
+    const comment = decodeComment(m.raw_body);
+    if (!COMMENT_RE.test(comment)) return null;
+    if (BigInt(m.value || 0) < PRICE) return null;
+    return {
+      comment,
+      payer: Address.parse(m.source.address).toString({ urlSafe: true, bounceable: false }),
+      amount: String(m.value),
+      timestamp: tx.utime,
+      eventId: tx.hash,
+      txHash: tx.hash
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function unprocessed(payments, ledger) {
+  const entries = [...(ledger.minted || []), ...(ledger.inflight ? [ledger.inflight] : [])];
+  const comments = new Set(entries.map((e) => e.comment));
+  const hashes = new Set(entries.flatMap((e) => [e.txHash, e.eventId]).filter(Boolean));
+  const out = [];
+  for (const p of payments) {
+    if (comments.has(p.comment) || hashes.has(p.txHash)) continue;
+    comments.add(p.comment);
+    hashes.add(p.txHash);
+    out.push(p);
+  }
+  return out;
+}
+
+async function transactionsSince(account, since) {
   const out = [];
   let before;
-  for (let page = 0; page < 10; page++) {
-    const q = 'accounts/' + raw(OWNER) + '/events?limit=100' + (before ? '&before_lt=' + before : '');
+  for (let page = 0; page < 50; page++) {
+    const q = 'blockchain/accounts/' + raw(account) + '/transactions?limit=100' + (before ? '&before_lt=' + before : '');
     const data = await api(q);
-    for (const ev of data.events || []) {
-      for (const a of ev.actions || []) {
-        if (a.type !== 'TonTransfer' || a.status !== 'ok') continue;
-        const t = a.TonTransfer || {};
-        const comment = String(t.comment || '').trim();
-        if (!COMMENT_RE.test(comment)) continue;
-        if (raw(t.recipient?.address) !== raw(OWNER)) continue;
-        if (BigInt(t.amount || 0) < PRICE) continue;
-        out.push({ comment, payer: Address.parse(t.sender.address).toString({ urlSafe: true, bounceable: false }), amount: String(t.amount), timestamp: ev.timestamp, eventId: ev.event_id });
-      }
-    }
-    if (!data.next_from || (data.events || []).length < 100) break;
-    before = data.next_from;
+    const txs = data.transactions || [];
+    out.push(...txs.filter((t) => Number(t.utime) >= since));
+    if (txs.length < 100 || txs.some((t) => Number(t.utime) < since)) return out;
+    const last = txs[txs.length - 1].lt;
+    if (String(last) === String(before)) throw new Error('tonapi pagination did not advance');
+    before = last;
+    await sleep(1100);
   }
-  const seen = new Set();
-  return out.filter((p) => (seen.has(p.comment) ? false : seen.add(p.comment))).sort((a, b) => a.timestamp - b.timestamp);
+  throw new Error('too many transactions to scan completely; no mint sent');
 }
 
-async function nextIndex() {
-  const c = await api('nfts/collections/' + COLLECTION);
-  return Number(c.next_item_index);
+async function incomingPayments() {
+  const txs = await transactionsSince(OWNER, SALES_START);
+  return txs.sort((a, b) => Number(BigInt(a.lt) - BigInt(b.lt))).map(paymentFromTransaction).filter(Boolean);
 }
 
-function mintBody(index, to) {
+async function collectionState() {
+  const acc = await api('blockchain/accounts/' + COLLECTION);
+  if (acc.status !== 'active') throw new Error('collection is not active');
+  const s = Cell.fromBoc(Buffer.from(acc.data, 'hex'))[0].beginParse();
+  const owner = s.loadAddress();
+  if (!owner.equals(Address.parse(OWNER))) throw new Error('collection owner mismatch');
+  const index = s.loadUint(64);
+  s.loadRef();
+  const itemCode = s.loadRef();
+  return { index, itemCode };
+}
+
+function itemAddress(itemCode, index) {
+  const data = beginCell().storeUint(index, 64).storeAddress(Address.parse(COLLECTION)).endCell();
+  return contractAddress(0, { code: itemCode, data });
+}
+
+function mintBody(index, to, queryId) {
   const individual = beginCell().storeBuffer(Buffer.from('1.json')).endCell();
-  return beginCell().storeUint(1, 32).storeUint(0, 64).storeUint(index, 64).storeCoins(ITEM_AMOUNT)
+  return beginCell().storeUint(1, 32).storeUint(BigInt(queryId), 64).storeUint(index, 64).storeCoins(ITEM_AMOUNT)
     .storeRef(beginCell().storeAddress(Address.parse(to)).storeRef(individual).endCell()).endCell();
 }
 
-const ledger = fs.existsSync(LEDGER) ? JSON.parse(fs.readFileSync(LEDGER, 'utf8')) : { minted: [] };
-const save = () => fs.writeFileSync(LEDGER, JSON.stringify(ledger, null, 2));
-
-const payments = await incomingPayments();
-const done = new Set(ledger.minted.map((m) => m.comment));
-const pending = payments.filter((p) => !done.has(p.comment));
-console.log(JSON.stringify({ payments: payments.length, alreadyMinted: done.size, pending: pending.map((p) => ({ comment: p.comment, payer: p.payer, ton: Number(p.amount) / 1e9 })) }));
-if (!pending.length) process.exit(0);
-
-const words = readMnemonic().toLowerCase().split(/\s+/);
-const kp = await mnemonicToPrivateKey(words);
-const wallet = WalletContractV5R1.create({ workchain: 0, publicKey: kp.publicKey });
-if (wallet.address.toString({ bounceable: false }) !== OWNER) throw new Error('minter wallet mismatch');
-const collection = Address.parse(COLLECTION);
-
-for (const p of pending) {
-  const index = await nextIndex();
-  const balance = BigInt((await api('accounts/' + raw(OWNER))).balance);
-  if (balance - MINT_VALUE - toNano('0.005') < MIN_RESERVE) throw new Error('owner balance would drop below 0.1 TON, stop');
-  console.log(JSON.stringify({ mint: { index, to: p.payer, comment: p.comment }, balanceTon: Number(balance) / 1e9, mode: send ? 'send' : 'dry-run' }));
-  if (!send) continue;
-  const seqno = (await api('wallet/' + raw(OWNER) + '/seqno')).seqno;
-  const msg = internal({ to: collection, value: MINT_VALUE, bounce: true, body: mintBody(index, p.payer) });
-  const transfer = wallet.createTransfer({ seqno, secretKey: kp.secretKey, sendMode: SendMode.PAY_GAS_SEPARATELY, timeout: Math.floor(Date.now() / 1000) + 120, messages: [msg] });
-  const ext = beginCell().store(storeMessage({ info: { type: 'external-in', dest: wallet.address, importFee: 0n }, body: transfer })).endCell();
-  const r = await fetch('https://toncenter.com/api/v2/jsonRPC', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 1, jsonrpc: '2.0', method: 'sendBoc', params: { boc: ext.toBoc().toString('base64') } }) });
-  const res = await r.json();
-  if (!res.ok) throw new Error('send failed: ' + JSON.stringify(res.error));
-  let confirmed = false;
-  for (let i = 0; i < 30 && !confirmed; i++) {
-    await sleep(3000);
-    if ((await nextIndex()) > index) confirmed = true;
+function mintQuery(message) {
+  if (!message?.raw_body) return null;
+  try {
+    const s = Cell.fromBoc(Buffer.from(message.raw_body, 'hex'))[0].beginParse();
+    if (s.remainingBits < 96 || s.loadUint(32) !== 1) return null;
+    return s.loadUintBig(64).toString();
+  } catch {
+    return null;
   }
-  if (!confirmed) throw new Error('mint not confirmed for ' + p.comment + '; check before rerun');
-  const item = await api('nfts/collections/' + COLLECTION + '/items?limit=1000');
-  const minted = (item.nft_items || []).find((n) => Number(n.index) === index);
-  if (!minted || raw(minted.owner.address) !== raw(p.payer)) throw new Error('minted item owner mismatch at index ' + index);
-  ledger.minted.push({ ...p, index, item: minted.address, mintedAt: new Date().toISOString() });
-  save();
-  console.log(JSON.stringify({ minted: { index, item: minted.address, owner: p.payer } }));
+}
+
+function same(a, b) {
+  try { return !!a && raw(a) === raw(b); } catch { return false; }
+}
+
+async function main() {
+  const ledger = fs.existsSync(LEDGER) ? JSON.parse(fs.readFileSync(LEDGER, 'utf8')) : { minted: [] };
+  if (!Array.isArray(ledger.minted)) throw new Error('invalid ledger');
+  const save = () => {
+    fs.mkdirSync(path.dirname(LEDGER), { recursive: true });
+    const tmp = LEDGER + '.tmp';
+    const fd = fs.openSync(tmp, 'w', 0o600);
+    try {
+      fs.writeFileSync(fd, JSON.stringify(ledger, null, 2));
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.renameSync(tmp, LEDGER);
+  };
+
+  // Returns true when there is no unresolved attempt. Never resends an uncertain attempt.
+  async function reconcile() {
+    const f = ledger.inflight;
+    if (!f) return true;
+    if (!send) {
+      console.log(JSON.stringify({ inflight: { comment: f.comment, index: f.index, item: f.item }, mode: 'dry-run' }));
+      return false;
+    }
+    const since = Math.floor(Date.parse(f.attemptedAt) / 1000) - 60;
+    const collectionTxs = await transactionsSince(COLLECTION, since);
+    const c = collectionTxs.find((t) => same(t.in_msg?.source?.address, OWNER) && mintQuery(t.in_msg) === f.queryId);
+    if (c) {
+      const deployed = c.success && !c.aborted && (c.out_msgs || []).some((o) => same(o.destination?.address, f.item));
+      if (!deployed) {
+        console.log(JSON.stringify({ mintFailed: f.comment, collectionTx: c.hash, retry: 'later' }));
+        delete ledger.inflight;
+        save();
+        return true;
+      }
+      const item = await api('blockchain/accounts/' + f.item, true);
+      if (!item || item.status !== 'active' || !item.data) return false;
+      const { ...entry } = f;
+      ledger.minted.push({ ...entry, collectionTx: c.hash, mintedAt: new Date().toISOString() });
+      delete ledger.inflight;
+      save();
+      console.log(JSON.stringify({ minted: { index: f.index, item: f.item, owner: f.payer, paymentTx: f.txHash, collectionTx: c.hash } }));
+      return true;
+    }
+    // Retry only if the signed wallet message expired and the wallet never sent it.
+    if (Math.floor(Date.now() / 1000) > f.validUntil + 300) {
+      const walletTxs = await transactionsSince(OWNER, since);
+      const sentByWallet = walletTxs.some((t) => (t.out_msgs || []).some((o) => same(o.destination?.address, COLLECTION) && mintQuery(o) === f.queryId));
+      if (!sentByWallet) {
+        console.log(JSON.stringify({ mintExpired: f.comment, retry: 'later' }));
+        delete ledger.inflight;
+        save();
+        return true;
+      }
+      console.log(JSON.stringify({ waitingForCollection: f.comment, index: f.index }));
+    }
+    return false;
+  }
+
+  const payments = await incomingPayments();
+  if (ledger.inflight) {
+    try {
+      await reconcile();
+    } catch (e) {
+      console.error('reconcile failed: ' + e.message);
+      throw e;
+    }
+  }
+  const pending = unprocessed(payments, ledger);
+  console.log(`${pending.length} pending ` + JSON.stringify({
+    mode: send ? 'send' : 'dry-run',
+    payments: payments.length,
+    alreadyMinted: ledger.minted.length,
+    inflight: ledger.inflight ? 1 : 0,
+    pending: pending.map((p) => ({ comment: p.comment, paymentTx: p.txHash, payer: p.payer, ton: Number(p.amount) / 1e9 }))
+  }));
+  if (ledger.inflight || !pending.length) return;
+
+  let wallet = null;
+  let kp = null;
+  if (send) {
+    const words = readMnemonic().toLowerCase().split(/\s+/);
+    kp = await mnemonicToPrivateKey(words);
+    wallet = WalletContractV5R1.create({ workchain: 0, publicKey: kp.publicKey });
+    if (wallet.address.toString({ bounceable: false }) !== OWNER) throw new Error('minter wallet mismatch');
+  }
+  const collection = Address.parse(COLLECTION);
+
+  for (const p of pending) {
+    const state = await collectionState();
+    const index = state.index;
+    const item = itemAddress(state.itemCode, index);
+    const balance = BigInt((await api('accounts/' + raw(OWNER))).balance);
+    if (balance - MINT_VALUE - FEE_RESERVE < MIN_RESERVE) {
+      console.log(JSON.stringify({ deferred: p.comment, reason: 'owner balance would drop below 0.1 TON', balanceTon: Number(balance) / 1e9 }));
+      return;
+    }
+    console.log(JSON.stringify({ mint: { index, to: p.payer, comment: p.comment, paymentTx: p.txHash }, balanceTon: Number(balance) / 1e9, mode: send ? 'send' : 'dry-run' }));
+    if (!send) continue;
+
+    const seqno = (await api('wallet/' + raw(OWNER) + '/seqno')).seqno;
+    const queryId = BigInt('0x' + crypto.randomBytes(8).toString('hex')).toString();
+    const validUntil = Math.floor(Date.now() / 1000) + 120;
+    const msg = internal({ to: collection, value: MINT_VALUE, bounce: true, body: mintBody(index, p.payer, queryId) });
+    const transfer = wallet.createTransfer({ seqno, secretKey: kp.secretKey, sendMode: SendMode.PAY_GAS_SEPARATELY, timeout: validUntil, messages: [msg] });
+    const ext = beginCell().store(storeMessage({ info: { type: 'external-in', dest: wallet.address, importFee: 0n }, body: transfer })).endCell();
+
+    // Persist before broadcasting. If the result is unknown, later polls reconcile instead of minting again.
+    ledger.inflight = { ...p, index, item: item.toString(), queryId, seqno, validUntil, attemptedAt: new Date().toISOString() };
+    save();
+    try {
+      const r = await fetch('https://toncenter.com/api/v2/jsonRPC', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: 1, jsonrpc: '2.0', method: 'sendBoc', params: { boc: ext.toBoc().toString('base64') } }),
+        signal: AbortSignal.timeout(20000)
+      });
+      const res = await r.json();
+      if (!res.ok) console.error('broadcast response: ' + JSON.stringify(res.error));
+    } catch (e) {
+      console.error('broadcast result unknown: ' + e.message);
+    }
+
+    let resolved = false;
+    for (let i = 0; i < 15 && !resolved; i++) {
+      await sleep(4000);
+      try { resolved = await reconcile(); } catch (e) { console.error('confirmation check: ' + e.message); }
+    }
+    if (!resolved) {
+      console.log(JSON.stringify({ awaitingConfirmation: p.comment, index }));
+      return;
+    }
+    if (unprocessed([p], ledger).length) return;
+  }
+}
+
+const isMain = process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
+if (isMain) {
+  await main();
 }
